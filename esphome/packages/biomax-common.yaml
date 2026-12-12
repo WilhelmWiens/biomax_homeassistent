@@ -1,0 +1,354 @@
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+  encryption:
+    key: !secret biomax_api_key
+
+ota:
+  - platform: esphome
+    encryption:
+
+logger:
+  level: INFO
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [biomax]
+
+biomax:
+  uart_id: biomax_uart
+  boiler_state:
+    name: Boiler state code
+  boiler_temperature:
+    name: Boiler temperature
+    device_class: temperature
+    unit_of_measurement: "°C"
+    state_class: measurement
+    accuracy_decimals: 1
+  flue_temperature:
+    name: Flue temperature
+    device_class: temperature
+    unit_of_measurement: "°C"
+    state_class: measurement
+  hotwater_temperature:
+    name: IO box hot-water temperature
+    device_class: temperature
+    unit_of_measurement: "°C"
+    state_class: measurement
+    accuracy_decimals: 1
+    disabled_by_default: true
+  flame:
+    name: Flame light
+    unit_of_measurement: lx
+    state_class: measurement
+  performance:
+    name: Burner output
+    unit_of_measurement: "%"
+    state_class: measurement
+  alarm:
+    name: Alarm code
+  silo:
+    name: Silo content
+    unit_of_measurement: kg
+    state_class: measurement
+  ignitions:
+    name: Ignition count
+  fan_speed:
+    name: Fan speed
+    unit_of_measurement: rpm
+    state_class: measurement
+  fan_output:
+    name: Fan output
+    unit_of_measurement: "%"
+    state_class: measurement
+
+  language:
+    name: Language
+    disabled_by_default: true
+  thermal_switch:
+    name: Thermal switch
+    disabled_by_default: true
+  ash_endstop:
+    name: Ash plate end switch
+    disabled_by_default: true
+  external_input:
+    name: External input
+  fuse_status:
+    name: Fuse status
+  auger:
+    name: Auger
+  igniter:
+    name: Igniter
+  min_performance:
+    name: Minimum burner output
+    unit_of_measurement: "%"
+    state_class: measurement
+  hardware_version:
+    name: Hardware version
+    disabled_by_default: true
+  fan_rpm_low:
+    name: Fan speed low limit
+    unit_of_measurement: rpm
+    disabled_by_default: true
+  fan_rpm_high:
+    name: Fan speed high limit
+    unit_of_measurement: rpm
+    disabled_by_default: true
+
+  # IO box emulation: the controller's outputs and the inputs it reads back.
+  relay_output:
+    name: IO box relay
+  triac_output:
+    name: IO box triac
+  simulated_temperature:
+    name: Simulated hot-water temperature
+    initial_value: 20
+  simulated_input:
+    name: Simulated external input
+    restore_mode: RESTORE_DEFAULT_OFF
+
+  # Diagnostics
+  controller_online:
+    name: Controller online
+  rx_frames:
+    name: Packets received from BioMax
+  tx_frames:
+    name: Packets sent to BioMax
+  rx_errors:
+    name: Invalid packets received
+  rx_bytes:
+    name: Bytes received from BioMax
+    disabled_by_default: true
+  tx_bytes:
+    name: Bytes sent to BioMax
+    disabled_by_default: true
+  last_request:
+    name: Last request from BioMax
+  last_reply:
+    name: Last reply to BioMax
+
+  # All settings the controller accepts. Entities marked disabled_by_default are for commissioning
+  # or calibration and can be enabled in Home Assistant. Ranges are conservative limits chosen here,
+  # not limits from the controller, which does no range checking on these values.
+  settings:
+    - parameter: 0
+      name: Boiler setpoint
+      min_value: 50
+      max_value: 85
+      unit_of_measurement: "°C"
+      device_class: temperature
+    - parameter: 1
+      name: Fuel rate at 100 % output
+      min_value: 500
+      max_value: 8000
+      step: 100
+      unit_of_measurement: "g/h"
+    - parameter: 2
+      name: Air-cleaning interval
+      min_value: 5
+      max_value: 180
+      unit_of_measurement: "min"
+    - parameter: 3
+      name: Air-cleaning suction time
+      min_value: 1
+      max_value: 60
+      unit_of_measurement: "s"
+    - parameter: 4
+      name: Ash-removal after fuel burned
+      min_value: 500
+      max_value: 5000
+      step: 100
+      unit_of_measurement: "g"
+    - parameter: 5
+      name: Fan curve start
+      min_value: 0
+      max_value: 100
+      unit_of_measurement: "%"
+      disabled_by_default: true
+    - parameter: 6
+      name: Minimum-operation pause
+      min_value: 1
+      max_value: 24
+      unit_of_measurement: "h"
+    - parameter: 7
+      name: Boost 1 start (minutes after midnight, 0 = off)
+      min_value: 0
+      max_value: 1439
+      disabled_by_default: true
+    - parameter: 8
+      name: Boost 2 start (minutes after midnight, 0 = off)
+      min_value: 0
+      max_value: 1439
+      disabled_by_default: true
+    - parameter: 9
+      name: Auger dose size (200 doses)
+      min_value: 1
+      max_value: 65535
+      disabled_by_default: true
+    - parameter: 10
+      name: Silo capacity
+      min_value: 50
+      max_value: 1000
+      unit_of_measurement: "kg"
+    - parameter: 11
+      name: Hot-water priority
+      min_value: 0
+      max_value: 1
+    - parameter: 12
+      name: Hot-water setpoint
+      min_value: 30
+      max_value: 80
+      unit_of_measurement: "°C"
+      device_class: temperature
+    - parameter: 13
+      name: Hot-water allowed drop
+      min_value: 1
+      max_value: 20
+      unit_of_measurement: "°C"
+    - parameter: 14
+      name: Ignition fuel time
+      min_value: 1
+      max_value: 150
+      unit_of_measurement: "s"
+      disabled_by_default: true
+    - parameter: 15
+      name: Ignition air
+      min_value: 10
+      max_value: 100
+      unit_of_measurement: "%"
+      disabled_by_default: true
+    - parameter: 16
+      name: Igniter pre-heat time
+      min_value: 1
+      max_value: 255
+      unit_of_measurement: "s"
+      disabled_by_default: true
+    - parameter: 17
+      name: Ignition time-out
+      min_value: 60
+      max_value: 1800
+      unit_of_measurement: "s"
+      disabled_by_default: true
+    - parameter: 18
+      name: Maximum supplementary doses
+      min_value: 0
+      max_value: 100
+      disabled_by_default: true
+    - parameter: 19
+      name: Supplementary dose time
+      min_value: 1
+      max_value: 30
+      unit_of_measurement: "s"
+      disabled_by_default: true
+    - parameter: 20
+      name: Supplementary dose interval
+      min_value: 5
+      max_value: 255
+      unit_of_measurement: "s"
+      disabled_by_default: true
+    - parameter: 21
+      name: Fan curve point 1
+      min_value: 0
+      max_value: 100
+      unit_of_measurement: "%"
+      disabled_by_default: true
+    - parameter: 22
+      name: Fan curve point 2
+      min_value: 0
+      max_value: 100
+      unit_of_measurement: "%"
+      disabled_by_default: true
+    - parameter: 23
+      name: Fan curve point 3
+      min_value: 0
+      max_value: 100
+      unit_of_measurement: "%"
+      disabled_by_default: true
+    - parameter: 24
+      name: Fan curve point 4
+      min_value: 0
+      max_value: 100
+      unit_of_measurement: "%"
+      disabled_by_default: true
+    - parameter: 25
+      name: Fan curve point 5
+      min_value: 0
+      max_value: 100
+      unit_of_measurement: "%"
+      disabled_by_default: true
+    - parameter: 26
+      name: Fan curve point 6
+      min_value: 0
+      max_value: 100
+      unit_of_measurement: "%"
+      disabled_by_default: true
+    - parameter: 27
+      name: Fan curve point 7
+      min_value: 0
+      max_value: 100
+      unit_of_measurement: "%"
+      disabled_by_default: true
+    - parameter: 28
+      name: Fan curve point 8
+      min_value: 0
+      max_value: 100
+      unit_of_measurement: "%"
+      disabled_by_default: true
+    - parameter: 29
+      name: Fan curve point 9
+      min_value: 0
+      max_value: 100
+      unit_of_measurement: "%"
+      disabled_by_default: true
+    - parameter: 30
+      name: Fan curve point 10
+      min_value: 0
+      max_value: 100
+      unit_of_measurement: "%"
+      disabled_by_default: true
+    - parameter: 31
+      name: Fan curve point 11
+      min_value: 0
+      max_value: 100
+      unit_of_measurement: "%"
+      disabled_by_default: true
+    - parameter: 32
+      name: Maximum burner output
+      min_value: 18
+      max_value: 100
+      unit_of_measurement: "%"
+    - parameter: 33
+      name: Boiler type (0 = 1200GP, 1 = 1700GP, 2 = 25)
+      min_value: 0
+      max_value: 2
+      disabled_by_default: true
+    - parameter: 34
+      name: Auger dose on-time
+      min_value: 100
+      max_value: 2000
+      step: 20
+      scale: 20
+      unit_of_measurement: ms
+      disabled_by_default: true
+    - parameter: 35
+      name: PID P
+      min_value: 0
+      max_value: 50
+      step: 0.001
+      disabled_by_default: true
+    - parameter: 36
+      name: PID I
+      min_value: 0
+      max_value: 1
+      step: 0.001
+      disabled_by_default: true
+    - parameter: 37
+      name: PID D
+      min_value: 0
+      max_value: 50
+      step: 0.001
+      disabled_by_default: true

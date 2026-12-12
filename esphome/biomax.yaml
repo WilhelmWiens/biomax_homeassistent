@@ -1,0 +1,37 @@
+packages:
+  biomax_common: !include packages/biomax-common.yaml
+
+esphome:
+  name: biomax-monitor
+  friendly_name: BioMax Monitor
+  min_version: 2026.11.1
+  on_boot:
+    priority: 600
+    then:
+      - output.turn_off: antenna_power
+      - output.turn_off: antenna_select
+
+esp32:
+  variant: esp32c6
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+
+output:
+  - platform: gpio
+    id: antenna_power
+    pin: GPIO3
+  - platform: gpio
+    id: antenna_select
+    pin: GPIO14
+
+uart:
+  id: biomax_uart
+  rx_pin: GPIO17
+  tx_pin: GPIO18
+  flow_control_pin: GPIO16  # RS485 transmitter enable (DE pin)
+  baud_rate: 57600
+  data_bits: 8
+  parity: NONE
+  stop_bits: 1
+  rx_buffer_size: 4096

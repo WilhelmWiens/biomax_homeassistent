@@ -1,0 +1,311 @@
+#include "../components/biomax/iobox.h"
+
+#include <cassert>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <string>
+#include <vector>
+
+using namespace biomax_protocol;
+
+struct Reply {
+  uint8_t addr, id, flags, cmd;
+  std::vector<uint8_t> payload;
+};
+
+static uint32_t now_ms = 5000;
+
+static std::vector<uint8_t> wire(std::vector<uint8_t> body) {
+  std::vector<uint8_t> out(2 * (body.size() + 2) + 4);
+  out.resize(encode_frame(body.data(), body.size(), out.data(), out.size()));
+  return out;
+}
+
+static std::vector<uint8_t> request(uint8_t id, uint8_t flags, uint8_t cmd, std::vector<uint8_t> payload = {},
+                                    uint8_t addr = CONTROLLER_ADDRESS) {
+  std::vector<uint8_t> body{addr, id, flags, cmd};
+  body.insert(body.end(), payload.begin(), payload.end());
+  return wire(body);
+}
+
+static std::vector<uint8_t> json_write(const std::string &text, bool terminator = true) {
+  std::vector<uint8_t> payload(text.begin(), text.end());
+  if (terminator)
+    payload.push_back(0x04);
+  return request(3, 0x20, 4, payload);
+}
+
+static void feed(IoBox &box, const std::vector<uint8_t> &bytes) {
+  for (uint8_t byte : bytes)
+    box.on_byte(byte, now_ms);
+}
+
+static std::vector<Reply> take_replies(IoBox &box) {
+  std::vector<Reply> replies;
+  Decoder decoder;
+  for (uint8_t byte : box.tx()) {
+    if (decoder.feed(byte) == Result::FRAME) {
+      const uint8_t *f = decoder.data();
+      replies.push_back({f[0], f[1], f[2], f[3], std::vector<uint8_t>(f + 4, f + decoder.size() - 2)});
+    }
+  }
+  box.clear_tx();
+  return replies;
+}
+
+static Reply one_reply(IoBox &box) {
+  auto replies = take_replies(box);
+  assert(replies.size() == 1);
+  return replies[0];
+}
+
+static std::string text(const Reply &reply) { return std::string(reply.payload.begin(), reply.payload.end()); }
+
+static size_t count_of(const std::string &haystack, char c) {
+  size_t n = 0;
+  for (char x : haystack)
+    n += x == c;
+  return n;
+}
+
+// Run one controller JSON exchange: write, then poll for the answer.
+static std::string exchange(IoBox &box, const std::string &json) {
+  feed(box, json_write(json));
+  const Reply ack = one_reply(box);
+  assert(ack.id == 3 && ack.flags == 0x60 && ack.cmd == 4 && ack.payload.empty());
+  feed(box, request(3, 0x00, 4));
+  const Reply answer = one_reply(box);
+  assert(answer.id == 3 && answer.flags == 0x40 && answer.cmd == 4);
+  return text(answer);
+}
+
+static float be_float(const std::vector<uint8_t> &p) {
+  assert(p.size() == 4);
+  const uint32_t bits = uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3];
+  float value;
+  std::memcpy(&value, &bits, 4);
+  return value;
+}
+
+static void test_polls() {
+  IoBox box;
+  feed(box, request(0, 0x00, 3));
+  Reply r = one_reply(box);
+  assert(r.addr == MODULE_ADDRESS && r.id == 0 && r.flags == 0x40 && r.cmd == 3);
+  assert(be_float(r.payload) == 20.0f);
+
+  box.set_temperature(26.73f);
+  feed(box, request(0, 0x00, 3));
+  assert(std::fabs(be_float(one_reply(box).payload) - 26.73f) < 0.001f);
+
+  // Bytes that need stuffing must survive the round trip (0x7e7d7e7d is a finite float).
+  const uint32_t tricky = 0x7e7d7e7d;
+  float value;
+  std::memcpy(&value, &tricky, 4);
+  box.set_temperature(value);
+  feed(box, request(0, 0x00, 3));
+  assert(one_reply(box).payload == (std::vector<uint8_t>{0x7e, 0x7d, 0x7e, 0x7d}));
+
+  feed(box, request(1, 0x00, 1));
+  r = one_reply(box);
+  assert(r.id == 1 && r.flags == 0x40 && r.cmd == 1);
+  assert((r.payload == std::vector<uint8_t>{0, 0, 0, 1}));
+  box.set_input_closed(true);
+  feed(box, request(1, 0x00, 1));
+  assert((one_reply(box).payload == std::vector<uint8_t>{0, 0, 0, 0}));
+
+  feed(box, request(4, 0x20, 1, {1, 0, 0, 0}));
+  r = one_reply(box);
+  assert(r.id == 4 && r.flags == 0x60 && r.cmd == 1);
+
+  feed(box, request(9, 0x00, 1));
+  assert(box.tx().empty());
+  assert(box.last_rx() == "id9 unsupported");
+}
+
+static void test_outputs() {
+  IoBox box;
+  assert(!box.outputs_known());
+  feed(box, request(2, 0x20, 1, {1, 0, 0, 0}));
+  Reply r = one_reply(box);
+  assert(r.id == 2 && r.flags == 0x60 && r.cmd == 1 && (r.payload == std::vector<uint8_t>{1, 0, 0, 0}));
+  assert(box.outputs_known() && box.relay() && !box.triac());
+  const uint32_t seq = box.outputs_seq();
+  feed(box, request(2, 0x20, 1, {1, 0, 0, 0}));
+  take_replies(box);
+  assert(box.outputs_seq() == seq);
+  feed(box, request(2, 0x20, 1, {2, 0, 0, 0}));
+  take_replies(box);
+  assert(!box.relay() && box.triac() && box.outputs_seq() == seq + 1);
+  assert(box.last_rx() == "id2 outputs relay=0 triac=1");
+}
+
+static void test_counters_and_echo() {
+  IoBox box;
+  const auto poll = request(1, 0x00, 1);
+  feed(box, poll);
+  feed(box, poll);
+  assert(box.rx_frames() == 2 && box.tx_frames() == 2 && box.rx_bytes() == 2 * poll.size());
+  const size_t sent = box.tx().size();
+  assert(box.tx_bytes() == sent);
+
+  // The module's own frames coming back on the bus (echo) must not be answered or counted.
+  const std::vector<uint8_t> echo = box.tx();
+  box.clear_tx();
+  feed(box, echo);
+  assert(box.tx().empty() && box.rx_frames() == 2);
+
+  auto corrupt = poll;
+  corrupt[4] ^= 1;
+  feed(box, corrupt);
+  feed(box, poll);  // shares the delimiter with the corrupt frame's end
+  assert(box.rx_errors() == 1 && box.rx_frames() == 3);
+
+  assert(!box.online(now_ms + 30001));
+  assert(box.online(now_ms + 29999));
+  assert(!IoBox().online(now_ms));
+}
+
+static void test_framing_gaps() {
+  IoBox box;
+  const auto poll = request(1, 0x00, 1);
+  for (size_t i = 0; i < poll.size(); ++i) {
+    if (i == 4)
+      now_ms += 5;
+    box.on_byte(poll[i], now_ms);
+  }
+  assert(box.rx_frames() == 1);
+  take_replies(box);
+
+  for (size_t i = 0; i < poll.size(); ++i) {
+    if (i == 4)
+      now_ms += 1001;  // too long a pause inside a frame
+    box.on_byte(poll[i], now_ms);
+  }
+  assert(box.rx_frames() == 1 && box.tx().empty());
+}
+
+static void test_status_info() {
+  IoBox box;
+  const std::string answer = exchange(box, R"({"status_info":{"000":4,"001":60.2,"003":45.5,"007":12,"013":"2500"}})");
+  // The first report asks the controller to send all its settings.
+  assert(answer == std::string(R"({"response":"OK","cfg_data":true})") + '\x04');
+  assert(box.status_seq() == 1 && box.status_found());
+  assert(box.status()[0] == 4 && std::fabs(box.status()[1] - 60.2f) < 0.01f);
+  assert(std::fabs(box.status()[3] - 45.5f) < 0.01f && box.status()[7] == 12);
+  assert(std::isnan(box.status()[13]) && std::isnan(box.status()[2]));
+  assert(box.last_rx() == "id3 json status_info");
+
+  const std::string again = exchange(box, R"({"status_info":{"000":4}})");
+  assert(again == std::string(R"({"response":"OK","cfg_data":false})") + '\x04');
+
+  exchange(box, R"({"status_info":{"001":"65"}})");
+  assert(!box.status_found() && box.status_seq() == 3);
+
+  // Garbage must not change state and still gets a well-formed answer.
+  const uint32_t errors = box.rx_errors();
+  const std::string garbage = exchange(box, R"({"status_info":)");
+  assert(garbage == std::string(R"({"devicedrive":{"result":"OK"}})") + '\x04');
+  assert(box.rx_errors() == errors + 1 && box.status_seq() == 3);
+}
+
+static void test_devicedrive() {
+  IoBox box;
+  std::string a = exchange(box, R"({"devicedrive":{"command":"status"}})");
+  assert(count_of(a, '\x04') == 1 && a.find(R"("connection_status":"GOT_IP")") != std::string::npos);
+  assert(box.last_rx() == "id3 json devicedrive status");
+
+  a = exchange(box, R"({"devicedrive":{"command":"introspect", "interfaces":["com.danotek.dtx9006","","",""]}})");
+  assert(a == std::string(R"({"devicedrive":{"result":"OK"}})") + '\x04');
+
+  a = exchange(box, R"({"devicedrive":{"command":"setup", "network_ssid":"x", "network_pwd":"secret", "product_key":"k", "ssl_enabled":"1"}})");
+  assert(count_of(a, '\x04') == 1 && a.find("result") != std::string::npos);
+  assert(box.last_rx() == "id3 json devicedrive setup");  // never includes the password
+
+  a = exchange(box, R"({"devicedrive":{"command":"setup", "visibility":"-1", "ssl_enabled":"1"}})");
+  assert(count_of(a, '\x04') == 1);
+  a = exchange(box, R"({"devicedrive":{"command":"setup", "visibility":"0", "ssl_enabled":"1"}})");
+  assert(count_of(a, '\x04') == 2 && a.find("result") < a.find("GOT_IP"));
+  a = exchange(box, R"({"devicedrive":{"command":"setup", "silent_connect":"0"}})");
+  assert(count_of(a, '\x04') == 2);
+
+  a = exchange(box, R"({"ConnectCode" : 1234})");
+  assert(count_of(a, '\x04') == 1 && a.find("response") != std::string::npos);
+
+  // Polling again without a pending answer reports "no data" (flag bit 4).
+  feed(box, request(3, 0x00, 4));
+  const Reply r = one_reply(box);
+  assert(r.flags == 0x50 && r.payload.empty());
+}
+
+static void test_settings() {
+  IoBox box;
+  assert(!box.push_setting(38, 1) && !box.push_setting(0, NAN) && !box.push_setting(0, -1) &&
+         !box.push_setting(0, 256) && !box.push_setting(10, 65536) && box.push_setting(10, 65535));
+  assert(box.push_setting(35, 5.5f) && box.push_setting(0, 65.4f));
+
+  exchange(box, R"({"devicedrive":{"command":"status"}})");  // controller (re)started: ask for its settings
+  // Pending settings go out with the next report; both integer and float formats.
+  std::string a = exchange(box, R"({"status_info":{"000":4}})");
+  assert(a == std::string(R"({"response":"OK","cfg_data_1":{"000":65,"010":65535,"035":5.500000}})") + '\x04');
+
+  // The controller confirms by reporting its settings after applying them.
+  feed(box, json_write(R"({"cfg_data_1":{"000":65,"010":65535,"035":5.500000,"036":0.005000,"041":18}})"));
+  take_replies(box);
+  assert(box.cfg_seq() == 1 && box.cfg_known(0) && box.cfg_value(0) == 65 && box.cfg_known(41));
+  assert(std::fabs(box.cfg_value(36) - 0.005f) < 1e-6f && !box.cfg_known(1));
+  a = exchange(box, R"({"status_info":{"000":4}})");
+  assert(a == std::string(R"({"response":"OK","cfg_data":false})") + '\x04');
+
+  // A controller restart (new handshake) makes us read its settings again.
+  exchange(box, R"({"devicedrive":{"command":"status"}})");
+  a = exchange(box, R"({"status_info":{"000":4}})");
+  assert(a == std::string(R"({"response":"OK","cfg_data":true})") + '\x04');
+}
+
+static void test_unconfirmed_setting_is_dropped() {
+  IoBox box;
+  exchange(box, R"({"status_info":{"000":4}})");
+  assert(box.push_setting(0, 70));
+  for (int i = 0; i < MAX_PUSH_ATTEMPTS; ++i) {
+    assert(exchange(box, R"({"status_info":{"000":4}})").find(R"("000":70)") != std::string::npos);
+    assert(box.settings_failed() == 0);
+  }
+  const std::string a = exchange(box, R"({"status_info":{"000":4}})");
+  assert(a.find("cfg_data_1") == std::string::npos && box.settings_failed() == 1);
+}
+
+static void test_status_interval() {
+  IoBox box;
+  box.set_status_interval(10);
+  // Sent once with the first answer so the controller stops waiting 5 minutes between reports.
+  assert(exchange(box, R"({"status_info":{"000":4}})") ==
+         std::string(R"({"response":"OK","cfg_data":true,"service":{"interval":10}})") + '\x04');
+  assert(exchange(box, R"({"status_info":{"000":4}})").find("service") == std::string::npos);
+  // A controller restart forgets it, so the handshake queues it again.
+  exchange(box, R"({"devicedrive":{"command":"status"}})");
+  assert(exchange(box, R"({"cfg_req":"now"})").find(R"("service":{"interval":10})") != std::string::npos);
+}
+
+static void test_report_retry() {
+  IoBox box;
+  exchange(box, R"({"status_info":{"000":4}})");  // report requested
+  now_ms += 59000;
+  assert(exchange(box, R"({"status_info":{"000":4}})").find("false") != std::string::npos);
+  now_ms += 2000;
+  assert(exchange(box, R"({"status_info":{"000":4}})").find("true") != std::string::npos);
+}
+
+int main() {
+  test_polls();
+  test_outputs();
+  test_counters_and_echo();
+  test_framing_gaps();
+  test_status_info();
+  test_devicedrive();
+  test_settings();
+  test_unconfirmed_setting_is_dropped();
+  test_report_retry();
+  test_status_interval();
+}
