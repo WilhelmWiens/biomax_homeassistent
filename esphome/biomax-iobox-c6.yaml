@@ -1,0 +1,16 @@
+# BioMax IO Box on a XIAO ESP32-C6, built from the files in this folder (manual install,
+# development). To install from Home Assistant without copying files, use install/ instead.
+esphome:
+  name: biomax-iobox
+  friendly_name: BioMax IO Box
+
+packages:
+  board: !include packages/board-xiao-esp32c6.yaml
+  biomax_common: !include packages/biomax-common.yaml
+  biomax_iobox: !include packages/biomax-iobox.yaml
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [biomax]

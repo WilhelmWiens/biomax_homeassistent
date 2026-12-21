@@ -1,0 +1,13 @@
+# IO Box variant: the ESP replaces the IO box on the controller's RS-485 port and emulates
+# its outputs (relay, triac) and inputs (hot-water temperature, external contact).
+biomax:
+  relay_output:
+    name: IO box relay
+  triac_output:
+    name: IO box triac
+  simulated_temperature:
+    name: Simulated hot-water temperature
+    initial_value: 20
+  simulated_input:
+    name: Simulated external input
+    restore_mode: RESTORE_DEFAULT_OFF

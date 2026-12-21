@@ -1,11 +1,4 @@
-packages:
-  biomax_common: !include packages/biomax-common.yaml
-
-esphome:
-  name: biomax-monitor-c3
-  friendly_name: BioMax Monitor C3
-  min_version: 2026.11.1
-
+# Seeed XIAO ESP32-C3 with a 3.3 V RS-485 transceiver (tested).
 esp32:
   variant: esp32c3
   flash_size: 4MB

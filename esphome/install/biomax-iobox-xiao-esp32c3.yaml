@@ -1,0 +1,19 @@
+# BioMax IO Box on a Seeed XIAO ESP32-C3.
+# Paste this into a new device in the Home Assistant ESPHome add-on. Your secrets.yaml needs
+# wifi_ssid, wifi_password and biomax_api_key. See the README for wiring.
+esphome:
+  name: biomax-iobox
+  friendly_name: BioMax IO Box
+
+packages:
+  biomax:
+    url: https://github.com/WilhelmWiens/biomax_homeassistent
+    ref: v1.0.0
+    files:
+      - esphome/packages/board-xiao-esp32c3.yaml
+      - esphome/packages/biomax-common.yaml
+      - esphome/packages/biomax-iobox.yaml
+
+external_components:
+  - source: github://WilhelmWiens/biomax_homeassistent@v1.0.0
+    components: [biomax]

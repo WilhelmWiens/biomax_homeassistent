@@ -1,3 +1,8 @@
+# Shared by every BioMax build: network, Home Assistant API, stove data, settings and diagnostics.
+# Combine it with a board package and a variant package (biomax-iobox.yaml).
+esphome:
+  min_version: 2026.11.1
+
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
@@ -12,12 +17,6 @@ ota:
 
 logger:
   level: INFO
-
-external_components:
-  - source:
-      type: local
-      path: components
-    components: [biomax]
 
 biomax:
   uart_id: biomax_uart
@@ -98,18 +97,6 @@ biomax:
     name: Fan speed high limit
     unit_of_measurement: rpm
     disabled_by_default: true
-
-  # IO box emulation: the controller's outputs and the inputs it reads back.
-  relay_output:
-    name: IO box relay
-  triac_output:
-    name: IO box triac
-  simulated_temperature:
-    name: Simulated hot-water temperature
-    initial_value: 20
-  simulated_input:
-    name: Simulated external input
-    restore_mode: RESTORE_DEFAULT_OFF
 
   # Diagnostics
   controller_online:

@@ -1,7 +1,16 @@
-# BioMax ESPHome Monitor
+# BioMax for Home Assistant (ESPHome)
 
-Monitor and control a BioMax pellet stove from Home Assistant over its RS-485 IO-box
-port. Tested on a real BioMax stove with an ESP32-C3; the ESP32-C6 build compiles but is untested.
+Monitor and control a BioMax pellet stove from Home Assistant: read the stove data, see what the
+controller switches, and change the controller's settings.
+
+Builds:
+
+- **BioMax IO Box** (this release): an ESP32 replaces the IO box on the controller's RS-485
+  port. Tested on a real BioMax stove with an ESP32-C3; the ESP32-C6 build compiles but is untested.
+- **BioMax Wi-Fi Module** (planned): ESPHome on the IO box's own Wi-Fi module, with the original IO
+  box left in place. See [TODO.md](TODO.md).
+
+The rest of this README describes the IO Box build.
 
 The ESP **replaces the BioMax IO box**. It answers the controller's polls, so the stove
 sees an IO box, and Home Assistant gets everything the controller reports.
@@ -66,10 +75,24 @@ are qualified. Do not bypass the boiler's safety thermostat, thermal fuse or pro
 
 ### 3. Deploy the firmware
 
-Copy `esphome/biomax-c3.yaml` (or `biomax.yaml` for the C6), `esphome/packages/` and
-`esphome/components/` into your ESPHome config folder, add the secrets from
-`esphome/secrets.example.yaml` to its `secrets.yaml`, and install from the dashboard or with
-`esphome run biomax-c3.yaml`.
+**A. From Home Assistant (recommended).** Nothing to copy; ESPHome downloads the component from
+this repository at the release tag and compiles it.
+
+1. Open the ESPHome add-on (or dashboard) and create a new device, then choose to edit its YAML.
+2. Replace the YAML with the contents of
+   [`esphome/install/biomax-iobox-xiao-esp32c3.yaml`](esphome/install/biomax-iobox-xiao-esp32c3.yaml)
+   (or the `esp32c6` file).
+3. In **Secrets**, make sure `wifi_ssid`, `wifi_password` and `biomax_api_key` exist (see
+   [`esphome/secrets.example.yaml`](esphome/secrets.example.yaml)).
+4. Install. The first install has to go over USB.
+
+To update to a newer release, change the version in both `ref:` and `@v...` and install again.
+
+**B. Manual copy** (for heavy customization or other boards). Copy `esphome/biomax-iobox-c3.yaml`
+(or `biomax-iobox-c6.yaml`), `esphome/packages/` and `esphome/components/` into your ESPHome config
+folder, add the secrets from `esphome/secrets.example.yaml` to its `secrets.yaml`, and install
+from the dashboard or with `esphome run biomax-iobox-c3.yaml`. For another board, copy one of the
+`packages/board-*.yaml` files and change the pins.
 
 If ESPHome runs on another machine, `./deploy.sh user@host:/path/to/esphome/config` copies
 the files with `scp` and deletes nothing there.
@@ -110,7 +133,18 @@ range checking on these values: a wrong value reaches the burner control.
 
 ## Customize
 
-Edit `esphome/packages/biomax-common.yaml` to rename entities, disable unused ones
+With the Home Assistant install (A) you can override single entities in your own YAML, for example:
+
+```yaml
+biomax:
+  silo:
+    name: Pellet silo
+  rx_bytes:
+    disabled_by_default: false
+```
+
+The `settings:` list is replaced as a whole when you set it, so for larger changes use the
+manual copy (B) and edit `esphome/packages/biomax-common.yaml` to rename entities, disable unused ones
 (`disabled_by_default: true`) or change units and precision. A setting entry looks like this:
 
 ```yaml
@@ -174,9 +208,10 @@ ESPHome) and `biomax.h/.cpp` (UART, entities, publishing).
 **Packets received, none sent:** the controller is polling but the ESP does not answer. Check
 the direction pin wiring and that `flow_control_pin` matches your board.
 
-**Build fails:** make sure `biomax-c3.yaml`/`biomax.yaml`, `packages/` and `components/` are all
-in the ESPHome config folder, and that `secrets.yaml` has `wifi_ssid`, `wifi_password` and
-`biomax_api_key`.
+**Build fails:** make sure `secrets.yaml` has `wifi_ssid`, `wifi_password` and `biomax_api_key`.
+With the Home Assistant install, the ESPHome machine needs internet access to GitHub and the
+`ref:` must name an existing release. With the manual copy, `biomax-iobox-*.yaml`, `packages/`
+and `components/` must all be in the ESPHome config folder.
 
 ## Development
 
@@ -189,6 +224,29 @@ ARDUINOJSON_DIR=<ArduinoJson src dir> esphome/tests/run.sh
 The ArduinoJson headers are in `<config>/.esphome/build/<device>/managed_components/bblanchon__arduinojson/src`
 after any ESPHome build.
 
+### Layout
+
+- `esphome/components/biomax/`: the ESPHome component.
+- `esphome/packages/biomax-common.yaml`: shared by all builds (network, API, stove data, settings, diagnostics).
+- `esphome/packages/biomax-iobox.yaml`: IO Box entities (relay, triac, simulated inputs).
+- `esphome/packages/board-*.yaml`: board and UART pins.
+- `esphome/biomax-iobox-*.yaml`: local configs built from these files.
+- `esphome/install/`: configs that pull the files from GitHub at a release tag.
+
+### Releasing
+
+1. Change the version in `ref:` and `@v...` in every `esphome/install/*.yaml` and add an entry to `CHANGELOG.md`.
+2. Commit, then `git tag -a vX.Y.Z -m vX.Y.Z` and push `main` and the tag to both remotes.
+3. `gh release create vX.Y.Z --title vX.Y.Z --notes "..."` (the changelog entry).
+
+## Planned
+
+See [TODO.md](TODO.md): real inputs and outputs on the ESP (temperature sensor, contact, relay and
+triac) and the Wi-Fi Module build.
+
 ## License
 
-As per original BioMax project.
+MIT, see [LICENSE](LICENSE).
+
+This project is not affiliated with or endorsed by the maker of BioMax stoves. "BioMax" is used
+only to name the hardware this project works with.

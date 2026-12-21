@@ -1,10 +1,6 @@
-packages:
-  biomax_common: !include packages/biomax-common.yaml
-
+# Seeed XIAO ESP32-C6 with a 3.3 V RS-485 transceiver (compiles, untested on hardware).
+# GPIO3 and GPIO14 drive the onboard antenna switch; both are set low at boot.
 esphome:
-  name: biomax-monitor
-  friendly_name: BioMax Monitor
-  min_version: 2026.11.1
   on_boot:
     priority: 600
     then:
