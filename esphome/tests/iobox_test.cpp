@@ -233,10 +233,11 @@ static void test_devicedrive() {
   a = exchange(box, R"({"ConnectCode" : 1234})");
   assert(count_of(a, '\x04') == 1 && a.find("response") != std::string::npos);
 
-  // Polling again without a pending answer reports "no data" (flag bit 4).
+  // Polling again without a pending answer gets an empty reply with flags 0x40, as from the
+  // original IO box (bit 4 stays 0).
   feed(box, request(3, 0x00, 4));
   const Reply r = one_reply(box);
-  assert(r.flags == 0x50 && r.payload.empty());
+  assert(r.flags == 0x40 && r.cmd == 4 && r.payload.empty());
 }
 
 static void test_settings() {

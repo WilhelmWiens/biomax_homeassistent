@@ -171,7 +171,7 @@ class IoBox {
           handle_json_(payload, length, now);
           reply_(id, flags, 4, nullptr, 0, "id3 ack");
         } else if (response_.empty()) {
-          reply_(id, flags, 4, nullptr, 0, "id3 no data", true);
+          reply_(id, flags, 4, nullptr, 0, "id3 no data");
         } else {
           std::snprintf(text, sizeof(text), "id3 json answer %u bytes", static_cast<unsigned>(response_.size()));
           reply_(id, flags, 4, reinterpret_cast<const uint8_t *>(response_.data()), response_.size(), text);
@@ -198,12 +198,12 @@ class IoBox {
   }
 
   void reply_(uint8_t id, uint8_t request_flags, uint8_t cmd, const uint8_t *payload, size_t length,
-              const char *what, bool no_data = false) {
+              const char *what) {
     std::vector<uint8_t> body;
     body.reserve(4 + length);
     body.push_back(MODULE_ADDRESS);
     body.push_back(id);
-    body.push_back(static_cast<uint8_t>(0x40 | (request_flags & 0x20) | (no_data ? 0x10 : 0)));
+    body.push_back(static_cast<uint8_t>(0x40 | (request_flags & 0x20)));
     body.push_back(cmd);
     if (length != 0)
       body.insert(body.end(), payload, payload + length);
