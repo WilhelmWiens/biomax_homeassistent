@@ -1,0 +1,25 @@
+# BioMax Wi-Fi Module (beta): ESPHome on the IO box's own WRF01-M24A Wi-Fi module (ESP8266).
+# Paste this into a new device in the Home Assistant ESPHome add-on. Your secrets.yaml needs
+# wifi_ssid, wifi_password and biomax_api_key. The first install has to go over a serial
+# programmer with the STM32 held in reset: see the README. Later updates go over Wi-Fi.
+esphome:
+  name: biomax-wifi
+  friendly_name: BioMax Wi-Fi Module
+
+packages:
+  biomax:
+    url: https://github.com/WilhelmWiens/biomax_homeassistent
+    ref: v1.1.0
+    files:
+      - esphome/packages/board-wrf01.yaml
+      - esphome/packages/biomax-common.yaml
+
+external_components:
+  - source: github://WilhelmWiens/biomax_homeassistent@v1.1.0
+    components: [biomax]
+
+biomax:
+  link: wifi_module
+  # The hot-water value comes from the real sensor on the IO box.
+  hotwater_temperature:
+    disabled_by_default: false

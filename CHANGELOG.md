@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.1.0 – 2026-12-24
+
+- **New: BioMax Wi-Fi Module build (beta).** ESPHome on the IO box's own WRF01-M24A Wi-Fi module
+  (ESP8266, 2 MB flash), with the original IO box left in place (`link: wifi_module`). Install
+  file: `esphome/install/biomax-wifi-wrf01.yaml`. Boots, joins Wi-Fi and connects to Home
+  Assistant on a real IO box; not yet tested with a stove controller sending data. The first
+  flash has to go over serial; see the README.
+- IO Box: answers the undocumented read-only registers id 5 and id 6 with the values the
+  original IO box returns.
+- README: bus command map (ids 0–6, flag bits, id 4 resets the Wi-Fi module) and the measured
+  WRF01 pinout, UART, power-on sequence and flash size.
+
 ## v1.0.1 – 2026-12-24
 
 - Fix: when no Wi-Fi/cloud answer is pending, the ESP now answers an id3 poll with flags `0x40`

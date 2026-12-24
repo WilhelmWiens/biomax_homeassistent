@@ -14,7 +14,8 @@ to map each IO-box function to real hardware on the ESP, next to the simulated e
   the controller commands, so the ESP can switch the loads the original IO box switched.
 - Wiring and safety notes for mains-side loads; host tests in `esphome/tests/iobox_test.cpp`.
 
-## Wi-Fi Module variant
+## Wi-Fi Module build: test with a controller
 
-ESPHome on the IO box's own WRF01-M24A Wi-Fi module (ESP8266), with the original IO box left in
-place (`link: wifi_module`). Publish it as `biomax-wifi` once it has been verified on hardware.
+The Wi-Fi Module build (`link: wifi_module`, beta since v1.1.0) boots on a real IO box, joins
+Wi-Fi and connects to Home Assistant. Still to check with a stove controller on the bus: the
+stove data, the settings, and the DeviceDrive `setup`/`status` answers. Then drop "beta".

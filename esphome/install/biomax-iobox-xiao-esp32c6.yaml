@@ -8,12 +8,12 @@ esphome:
 packages:
   biomax:
     url: https://github.com/WilhelmWiens/biomax_homeassistent
-    ref: v1.0.1
+    ref: v1.1.0
     files:
       - esphome/packages/board-xiao-esp32c6.yaml
       - esphome/packages/biomax-common.yaml
       - esphome/packages/biomax-iobox.yaml
 
 external_components:
-  - source: github://WilhelmWiens/biomax_homeassistent@v1.0.1
+  - source: github://WilhelmWiens/biomax_homeassistent@v1.1.0
     components: [biomax]

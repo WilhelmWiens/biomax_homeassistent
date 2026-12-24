@@ -18,6 +18,11 @@ DOMAIN = "biomax"
 DEPENDENCIES = ["uart"]
 AUTO_LOAD = ["json", "sensor", "binary_sensor", "text_sensor", "number", "switch"]
 
+CONF_LINK = "link"
+LINK_IO_BOX = "io_box"
+LINK_WIFI_MODULE = "wifi_module"
+# Entities that only exist when the ESP replaces the whole IO box (binary RS-485 frames).
+IO_BOX_ONLY = ("relay_output", "triac_output", "simulated_temperature", "simulated_input")
 CONF_PARAMETER = "parameter"
 CONF_SETTINGS = "settings"
 CONF_STATUS_INTERVAL = "status_interval"
@@ -102,6 +107,17 @@ def _validate_settings(settings):
     return settings
 
 
+def _validate_link(config):
+    if config[CONF_LINK] == LINK_WIFI_MODULE:
+        for name in IO_BOX_ONLY:
+            if name in config:
+                raise cv.Invalid(
+                    f"'{name}' is not available with link: {LINK_WIFI_MODULE}; "
+                    "the IO box CPU handles its outputs and inputs itself"
+                )
+    return config
+
+
 SETTING_SCHEMA = number.number_schema(Setting).extend(
     {
         cv.Required(CONF_PARAMETER): cv.int_range(min=0, max=37),
@@ -118,10 +134,11 @@ COUNTER_SCHEMA = sensor.sensor_schema(
     entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
 )
 
-CONFIG_SCHEMA = (
+CONFIG_SCHEMA = cv.All(
     cv.Schema(
         {
             cv.GenerateID(): cv.declare_id(BioMax),
+            cv.Optional(CONF_LINK, default=LINK_IO_BOX): cv.one_of(LINK_IO_BOX, LINK_WIFI_MODULE, lower=True),
             cv.Optional(CONF_STATUS_INTERVAL, default="10s"): cv.All(
                 cv.positive_time_period_seconds,
                 cv.Range(min=cv.TimePeriod(seconds=1), max=cv.TimePeriod(minutes=5)),
@@ -156,7 +173,8 @@ CONFIG_SCHEMA = (
         }
     )
     .extend(cv.COMPONENT_SCHEMA)
-    .extend(uart.UART_DEVICE_SCHEMA)
+    .extend(uart.UART_DEVICE_SCHEMA),
+    _validate_link,
 )
 
 
@@ -165,6 +183,7 @@ async def to_code(config):
     await cg.register_component(var, config)
     await uart.register_uart_device(var, config)
     cg.add(var.set_status_interval(config[CONF_STATUS_INTERVAL].total_seconds))
+    cg.add(var.set_wifi_module_link(config[CONF_LINK] == LINK_WIFI_MODULE))
 
     for name in SENSORS:
         if name in config:

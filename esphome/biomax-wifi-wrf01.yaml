@@ -1,0 +1,24 @@
+# BioMax Wi-Fi Module (beta): ESPHome on the IO box's own Wi-Fi module.
+# The IO box CPU (STM32) stays in place and keeps handling the relay, triac, hot-water sensor
+# and contact; it tunnels the controller's JSON to this module over UART0.
+#
+# Back up the original firmware first: esptool.py read_flash 0 ALL wrf01-backup.bin (see README).
+esphome:
+  name: biomax-wifi
+  friendly_name: BioMax Wi-Fi Module
+
+packages:
+  board: !include packages/board-wrf01.yaml
+  biomax_common: !include packages/biomax-common.yaml
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [biomax]
+
+biomax:
+  link: wifi_module
+  # The hot-water value comes from the real sensor on the IO box.
+  hotwater_temperature:
+    disabled_by_default: false

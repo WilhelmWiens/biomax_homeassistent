@@ -24,6 +24,15 @@ constexpr uint32_t FRAME_GAP_MS = 1000;
 constexpr uint32_t ONLINE_TIMEOUT_MS = 30000;
 constexpr uint32_t REPORT_RETRY_MS = 60000;
 constexpr uint8_t MAX_PUSH_ATTEMPTS = 3;
+// Wi-Fi module link: a JSON message without 0x04 terminator is processed after this idle time.
+constexpr uint32_t JSON_GAP_MS = 200;
+constexpr size_t MAX_JSON_SIZE = 2048;
+
+// Where the ESP sits:
+//  IO_BOX:      replaces the whole IO box on the controller's RS-485 bus (binary frames, ids 0..4).
+//  WIFI_MODULE: replaces the WRF01-M24A Wi-Fi module inside the IO box. The IO box CPU tunnels the
+//               controller's id 3 JSON; every message is JSON text terminated by 0x04, no framing.
+enum class Link : uint8_t { IO_BOX, WIFI_MODULE };
 
 inline bool setting_is_float(uint8_t id) { return id >= 35 && id <= 37; }
 
@@ -56,7 +65,14 @@ class IoBox {
     return true;
   }
 
+  void set_link(Link link) { link_ = link; }
+  Link link() const { return link_; }
+
   void on_byte(uint8_t byte, uint32_t now) {
+    if (link_ == Link::WIFI_MODULE) {
+      on_json_byte_(byte, now);
+      return;
+    }
     if (static_cast<uint32_t>(now - last_byte_) > FRAME_GAP_MS)
       decoder_.reset();
     last_byte_ = now;
@@ -68,6 +84,12 @@ class IoBox {
       ++rx_errors_;
       last_rx_ = "invalid frame";
     }
+  }
+
+  // Call regularly: finishes an unterminated JSON message after an idle gap (Wi-Fi module link).
+  void poll(uint32_t now) {
+    if (link_ == Link::WIFI_MODULE && !json_rx_.empty() && static_cast<uint32_t>(now - last_byte_) > JSON_GAP_MS)
+      finish_json_(now);
   }
 
   const std::vector<uint8_t> &tx() const { return tx_; }
@@ -109,6 +131,8 @@ class IoBox {
   static constexpr const char *RESULT_OK = R"({"devicedrive":{"result":"OK"}})";
   static constexpr const char *LINK_UP =
       R"({"devicedrive":{"status":{"connection_status":"GOT_IP","connection_ip":"0.0.0.0","local_visibility":"OFF","last_error_code":"NONE","last_error_msg":"NONE","successful_transfer_cnt":"0","subscribed":0}}})";
+  static constexpr uint32_t ID5_VALUE = 0x000027d8;  // captured from the original IO box
+  static constexpr uint32_t ID6_VALUE = 0x00000001;  // captured from the original IO box
   static constexpr const char *CLOUD_OK = R"({"response":"OK","cfg_data":false})";
   static constexpr const char *CLOUD_REPORT_NOW = R"({"response":"OK","cfg_data":true})";
 
@@ -182,11 +206,65 @@ class IoBox {
         last_rx_ = "id4 init";
         echo_(id, flags, cmd, payload, length, "id4 ack");
         break;
+      case 5:
+      case 6: {
+        // Read-only registers the original IO box answers but the controller never polls.
+        // Their meaning is unknown; these are the fixed values captured from real hardware
+        // (big-endian, reported as a cmd-1 value). See README "Bus command map".
+        const uint32_t reg = id == 5 ? ID5_VALUE : ID6_VALUE;
+        for (size_t i = 0; i < 4; ++i)
+          value[i] = static_cast<uint8_t>(reg >> (8 * (3 - i)));
+        std::snprintf(text, sizeof(text), "id%u register 0x%08x", id, reg);
+        last_rx_ = text;
+        reply_(id, flags, 1, value, 4, text);
+        break;
+      }
       default:
         std::snprintf(text, sizeof(text), "id%u unsupported", id);
         last_rx_ = text;
         break;
     }
+  }
+
+  void on_json_byte_(uint8_t byte, uint32_t now) {
+    last_byte_ = now;
+    ++rx_bytes_;
+    if (byte == 0x04 || byte == 0x00) {
+      finish_json_(now);
+      return;
+    }
+    // Skip boot-loader noise and whitespace between messages: a message starts with '{'.
+    if (json_rx_.empty() && byte != '{')
+      return;
+    if (json_rx_.size() >= MAX_JSON_SIZE) {
+      json_rx_.clear();
+      ++rx_errors_;
+      last_rx_ = "json too long";
+      return;
+    }
+    json_rx_ += static_cast<char>(byte);
+  }
+
+  void finish_json_(uint32_t now) {
+    if (json_rx_.empty())
+      return;
+    ++rx_frames_;
+    last_frame_ms_ = now;
+    seen_frame_ = true;
+    handle_json_(reinterpret_cast<const uint8_t *>(json_rx_.data()), json_rx_.size(), now);
+    json_rx_.clear();
+    // Send the answer straight back; each message already ends with 0x04.
+    size_t messages = 0;
+    for (char c : response_)
+      if (c == '\x04')
+        ++messages;
+    tx_.insert(tx_.end(), response_.begin(), response_.end());
+    tx_frames_ += static_cast<uint32_t>(messages);
+    tx_bytes_ += static_cast<uint32_t>(response_.size());
+    char text[48];
+    std::snprintf(text, sizeof(text), "json answer, %u message(s)", static_cast<unsigned>(messages));
+    last_tx_ = text;
+    response_.clear();
   }
 
   void echo_(uint8_t id, uint8_t flags, uint8_t cmd, const uint8_t *payload, size_t length, const char *what) {
@@ -352,6 +430,8 @@ class IoBox {
     ++cfg_seq_;
   }
 
+  Link link_{Link::IO_BOX};
+  std::string json_rx_;
   Decoder decoder_;
   uint32_t last_byte_{0};
   uint32_t last_frame_ms_{0};

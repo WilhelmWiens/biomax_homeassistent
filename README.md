@@ -5,10 +5,10 @@ controller switches, and change the controller's settings.
 
 Builds:
 
-- **BioMax IO Box** (this release): an ESP32 replaces the IO box on the controller's RS-485
-  port. Tested on a real BioMax stove with an ESP32-C3; the ESP32-C6 build compiles but is untested.
-- **BioMax Wi-Fi Module** (planned): ESPHome on the IO box's own Wi-Fi module, with the original IO
-  box left in place. See [TODO.md](TODO.md).
+- **BioMax IO Box**: an ESP32 replaces the IO box on the controller's RS-485 port. Tested on a
+  real BioMax stove with an ESP32-C3; the ESP32-C6 build compiles but is untested.
+- **BioMax Wi-Fi Module** (beta): ESPHome on the IO box's own Wi-Fi module, with the original IO
+  box left in place. See [BioMax Wi-Fi Module build](#biomax-wi-fi-module-build-beta).
 
 The rest of this README describes the IO Box build.
 
@@ -100,6 +100,74 @@ the files with `scp` and deletes nothing there.
 ### 4. Add to Home Assistant
 
 The device appears in **Settings → Devices & Services → ESPHome**.
+
+## BioMax Wi-Fi Module build (beta)
+
+**Status:** flashed on a real IO box (2 MB WRF01-M24A): boots, joins Wi-Fi and connects to Home
+Assistant. Not yet tested with a stove controller sending data. Feedback welcome.
+
+The IO box carries a DeviceDrive **WRF01-M24A** Wi-Fi module, an ESP-WROOM-02 (ESP8266) with
+DeviceDrive firmware. `esphome/biomax-wifi-wrf01.yaml` replaces that firmware with ESPHome. The IO box
+stays installed: its STM32 keeps the relay, triac, hot-water sensor and contact, and tunnels
+the controller's JSON (`status_info`, `cfg_data_1`, DeviceDrive `setup`/`status`) to the module.
+The component answers like the module and the cloud (`link: wifi_module`), so no RS-485
+transceiver is needed.
+
+- Not available in this mode: IO box relay/triac state, simulated temperature and contact.
+- Build size: about 400 KB flash and 36 KB static RAM. The config targets 2 MB flash
+  (`board: esp_wroom_02`); the build also fits a 1 MB module with OTA (`board: esp01_1m`).
+- UART0 (GPIO1/GPIO3) goes to the STM32, so the log is on UART1, TX on **GPIO2** (unused pin).
+
+Measured on the original firmware with a logic analyzer:
+
+- UART0: TXD0 (GPIO1) to the STM32, RXD0 (GPIO3) from it, 115200 baud 8N1. GPIO13/15 are
+  not used.
+- The STM32 forwards the id3 JSON from the bus unchanged, ending in `0x04`. The module
+  answers about 1 ms later in the same format. A message without `0x04` is processed after
+  200 ms of silence.
+- Flash: 2 MB (`esptool.py flash_id`: manufacturer a1, device 4015), QIO, 40 MHz. The
+  original firmware's image header (and so the ROM boot log) says 8 Mbit (1 MB): it was built
+  for 1 MB. Some module variants may really have 1 MB, so check `flash_id` before flashing and
+  use `board: esp01_1m` on a 1 MB module.
+- EN has a pull-down; the running STM32 drives it high. The id4 bus command pulls it low,
+  which resets the module.
+- The STM32 switches the module's supply: EN and RST dropped together for 17 ms, followed by a
+  power-on boot (`rst cause:1`). What triggers this is unknown.
+- Power-on sequence: RST and IO16 rise with the supply and stay high (IO16 is tied to RST or
+  the supply, not a handshake line). EN follows 20 ms later and the ROM boot log starts after
+  about 55 ms. With the original firmware, IO0 is high at boot and goes low about 200 ms after
+  power-on, at the moment the module firmware starts, then stays low. The original module
+  firmware drives it low, not the STM32: with ESPHome on the module, IO0 stays high while the
+  STM32 runs. Nothing seen so far lets the STM32 start the module in the ROM bootloader.
+- The STM32 sends the module nothing on its own (no setup or status queries at boot); it only
+  forwards the controller's id3 messages. The module answers within 1 ms and is on Wi-Fi
+  (`GOT_IP`) within 40 s of power-on.
+
+### Install the Wi-Fi Module build
+
+1. **Build in Home Assistant.** In the ESPHome add-on create a new device, replace its YAML with
+   [`esphome/install/biomax-wifi-wrf01.yaml`](esphome/install/biomax-wifi-wrf01.yaml), and make
+   sure **Secrets** has `wifi_ssid`, `wifi_password` and `biomax_api_key`. Then **Install →
+   Manual download** and save the firmware (`.bin`).
+2. **First flash over serial** (the module has no OTA yet). You need a 3.3 V USB-serial adapter
+   and access to the module's pins and the STM32's NRST (see "Before the first flash" below):
+   `esptool.py --port <port> write_flash 0x0 <firmware>.bin`.
+3. **Add to Home Assistant.** Power the IO box normally. The device appears under
+   **Settings → Devices & services** as discovered "BioMax Wi-Fi Module"; add it and enter the
+   `biomax_api_key` when asked.
+4. **Updates** go over Wi-Fi: change the version in `ref:` and `@v...` and click **Install** in
+   the ESPHome add-on.
+
+To go back, write your backup with `esptool.py write_flash 0x0 wrf01-backup.bin`.
+
+### Before the first flash
+
+1. Check the flash size with `esptool.py flash_id` (2 MB or 1 MB, see above) and back up the
+   original firmware: `esptool.py read_flash 0 ALL wrf01-backup.bin`. Keep the backup private:
+   its settings sectors (0xFB000–0xFFFFF on 2 MB) hold the Wi-Fi SSID and password.
+2. Hold the STM32 in reset (NRST low) or take the module out while flashing, so it cannot
+   reset the module halfway. With the STM32 in reset nothing holds EN up, so drive EN high
+   yourself; IO0 low at reset selects the ROM bootloader as usual.
 
 ## Entities
 
@@ -196,6 +264,47 @@ ESPHome) and `biomax.h/.cpp` (UART, entities, publishing).
   `{"service":{"interval":10}}` in an answer sets it in seconds; the ESP sends this once after
   start and after every controller handshake.
 
+### Bus command map (reverse-engineered)
+
+The full set of message ids the original IO box answers, worked out from a logic-analyzer
+capture of the real IO box on the bus and cross-checked against a Ghidra disassembly of the
+controller firmware (the controller's Wi-Fi/IO-box stack). The id, not the `cmd` byte, selects
+the register; the controller ignores the `cmd` value on a read. "Emulated" marks what this
+component implements.
+
+| id | Direction | Payload | Meaning | Emulated |
+|---|---|---|---|---|
+| 0 | read (cmd 3) | big-endian float | hot-water (VVB) temperature from the IO box sensor | yes |
+| 1 | read (cmd 1) | 4 bytes, bit 0 = 1 when open | external start/stop contact | yes |
+| 2 | write (cmd 1) | bit 0 relay, bit 1 triac | outputs; the box echoes the value | yes |
+| 3 | read/write (cmd 4) | JSON ending in `0x04` | DeviceDrive cloud channel | yes |
+| 4 | write (any cmd/payload) | — | **resets the Wi-Fi module** (see below) | no (the ESP echoes it) |
+| 5 | read | observed `0x000027d8` (10200) | STM32-internal register; the controller never polls it | no |
+| 6 | read | observed `0x00000001` | STM32-internal register; the controller never polls it | no |
+
+The controller only ever uses ids 0 to 4; ids 5 and 6 are extra registers the IO box answers
+but nothing on the bus asks for, so their meaning is not known (the STM32 firmware was not
+available).
+
+Flag byte, confirmed from both the capture and the controller firmware:
+
+- **bit 5 (`0x20`)** read/write marker: set by the controller on writes (id 2, id 3 send, id 4),
+  mirrored in the reply (`0x60` on a write).
+- **bit 4 (`0x10`)** "no data": on an id 3 poll reply it means the answer is not ready and the
+  controller abandons the exchange; it is 0 otherwise. The real box answers an empty id 3 poll
+  with `0x40` (bit 4 clear), which this component now matches.
+- **bit 3 (`0x08`)** the IO box sets it to reject an **unknown id or an unsupported write**
+  (seen as `0x48` / `0x68`); the controller decodes the bit but ignores it.
+- The address byte is `source<<4 | dest`: `0x01` controller to box, `0x10` box to controller.
+
+**id 4 resets the Wi-Fi module.** A write to id 4 makes the STM32 drop the module's EN/RST
+lines for about 400 ms; the module then reboots normally (GPIO0 released high, so into its own
+firmware, not the ROM bootloader). Any `cmd` and any payload trigger it. The controller
+documents id 4 as a one-shot sent only during provisioning, and in the disassembly the only
+caller is gated by a flag that nothing sets, so in normal operation the controller never sends
+it. There is no bus command that enters the ROM bootloader, so the module cannot be put into
+flash mode over the bus.
+
 ## Troubleshooting
 
 **Everything shows "unknown"**
@@ -207,6 +316,9 @@ ESPHome) and `biomax.h/.cpp` (UART, entities, publishing).
 
 **Packets received, none sent:** the controller is polling but the ESP does not answer. Check
 the direction pin wiring and that `flow_control_pin` matches your board.
+
+**Wi-Fi Module: no data, counters at 0:** the STM32 only forwards what the controller sends, so
+the counters stay at 0 until the controller is connected and has the Wi-Fi option enabled.
 
 **Build fails:** make sure `secrets.yaml` has `wifi_ssid`, `wifi_password` and `biomax_api_key`.
 With the Home Assistant install, the ESPHome machine needs internet access to GitHub and the
@@ -228,9 +340,9 @@ after any ESPHome build.
 
 - `esphome/components/biomax/`: the ESPHome component.
 - `esphome/packages/biomax-common.yaml`: shared by all builds (network, API, stove data, settings, diagnostics).
-- `esphome/packages/biomax-iobox.yaml`: IO Box entities (relay, triac, simulated inputs).
+- `esphome/packages/biomax-iobox.yaml`: IO Box entities (relay, triac, simulated inputs); not used by the Wi-Fi Module build.
 - `esphome/packages/board-*.yaml`: board and UART pins.
-- `esphome/biomax-iobox-*.yaml`: local configs built from these files.
+- `esphome/biomax-iobox-*.yaml`, `esphome/biomax-wifi-wrf01.yaml`: local configs built from these files.
 - `esphome/install/`: configs that pull the files from GitHub at a release tag.
 
 ### Releasing
@@ -242,7 +354,7 @@ after any ESPHome build.
 ## Planned
 
 See [TODO.md](TODO.md): real inputs and outputs on the ESP (temperature sensor, contact, relay and
-triac) and the Wi-Fi Module build.
+triac), and testing the Wi-Fi Module build with a stove controller.
 
 ## License
 

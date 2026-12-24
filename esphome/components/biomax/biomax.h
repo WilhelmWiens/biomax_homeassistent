@@ -88,6 +88,9 @@ class BioMax : public Component, public uart::UARTDevice {
 
   void set_simulated_temperature(float celsius);
   void set_status_interval(uint32_t seconds) { io_.set_status_interval(seconds); }
+  void set_wifi_module_link(bool wifi_module) {
+    io_.set_link(wifi_module ? biomax_protocol::Link::WIFI_MODULE : biomax_protocol::Link::IO_BOX);
+  }
   void set_simulated_input(bool closed) { io_.set_input_closed(closed); }
   void push_setting(Setting *setting, float value);
 

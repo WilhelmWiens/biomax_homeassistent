@@ -119,6 +119,16 @@ static void test_polls() {
   r = one_reply(box);
   assert(r.id == 4 && r.flags == 0x60 && r.cmd == 1);
 
+  // id5 and id6: read-only registers with the fixed values captured from the original IO box.
+  feed(box, request(5, 0x00, 1));
+  r = one_reply(box);
+  assert(r.id == 5 && r.flags == 0x40 && r.cmd == 1);
+  assert((r.payload == std::vector<uint8_t>{0x00, 0x00, 0x27, 0xd8}));
+  feed(box, request(6, 0x00, 1));
+  r = one_reply(box);
+  assert(r.id == 6 && r.flags == 0x40 && r.cmd == 1);
+  assert((r.payload == std::vector<uint8_t>{0x00, 0x00, 0x00, 0x01}));
+
   feed(box, request(9, 0x00, 1));
   assert(box.tx().empty());
   assert(box.last_rx() == "id9 unsupported");
@@ -298,7 +308,82 @@ static void test_report_retry() {
   assert(exchange(box, R"({"status_info":{"000":4}})").find("true") != std::string::npos);
 }
 
+static std::vector<std::string> take_messages(IoBox &box) {
+  std::vector<std::string> messages;
+  std::string current;
+  for (uint8_t byte : box.tx()) {
+    if (byte == 0x04) {
+      messages.push_back(current);
+      current.clear();
+    } else {
+      current += static_cast<char>(byte);
+    }
+  }
+  assert(current.empty());
+  box.clear_tx();
+  return messages;
+}
+
+static void feed_text(IoBox &box, const std::string &text) {
+  for (char c : text)
+    box.on_byte(static_cast<uint8_t>(c), now_ms);
+}
+
+static void test_wifi_module_link() {
+  IoBox box;
+  box.set_link(Link::WIFI_MODULE);
+  box.set_status_interval(10);
+  assert(!box.online(now_ms));
+
+  // Boot-loader noise before the first message is ignored.
+  feed_text(box, "\r\nets Jan  8 2013\r\n");
+  assert(box.tx().empty());
+  assert(box.rx_frames() == 0 && box.rx_errors() == 0);
+
+  feed_text(box, std::string(R"({"devicedrive":{"command":"status"}})") + '\x04');
+  auto messages = take_messages(box);
+  assert(messages.size() == 1);
+  assert(messages[0].find("GOT_IP") != std::string::npos);
+  assert(box.online(now_ms));
+  assert(box.rx_frames() == 1 && box.tx_frames() == 1);
+
+  // silent_connect expects two answers.
+  feed_text(box, std::string(R"({"devicedrive":{"command":"setup","silent_connect":"0"}})") + '\x04');
+  messages = take_messages(box);
+  assert(messages.size() == 2);
+  assert(messages[0] == R"({"devicedrive":{"result":"OK"}})");
+  assert(messages[1].find("GOT_IP") != std::string::npos);
+
+  // status_info is parsed and answered with a cloud ack that asks for the settings and sets the interval.
+  feed_text(box, std::string(R"({"status_info":{"000":4,"001":63.5,"007":0}})") + '\x04');
+  assert(box.status_found() && box.status()[1] == 63.5f && box.status()[0] == 4.0f);
+  messages = take_messages(box);
+  assert(messages.size() == 1);
+  assert(messages[0].find(R"("cfg_data":true)") != std::string::npos);
+  assert(messages[0].find(R"("service":{"interval":10})") != std::string::npos);
+
+  // A message without terminator is finished by the idle gap in poll().
+  feed_text(box, R"({"cfg_data_1":{"000":65,"035":5.5}})");
+  box.poll(now_ms + 10);
+  assert(box.tx().empty());
+  box.poll(now_ms + JSON_GAP_MS + 1);
+  assert(box.cfg_known(0) && box.cfg_value(0) == 65.0f && box.cfg_value(35) == 5.5f);
+  messages = take_messages(box);
+  assert(messages.size() == 1);
+
+  // A pushed setting goes out with the next cloud answer.
+  assert(box.push_setting(0, 70));
+  feed_text(box, std::string(R"({"status_info":{"000":4}})") + '\x04');
+  messages = take_messages(box);
+  assert(messages[0].find(R"("cfg_data_1":{"000":70})") != std::string::npos);
+
+  // Oversized garbage is dropped and counted.
+  feed_text(box, "{" + std::string(MAX_JSON_SIZE + 10, 'x'));
+  assert(box.rx_errors() == 1);
+}
+
 int main() {
+  test_wifi_module_link();
   test_polls();
   test_outputs();
   test_counters_and_echo();

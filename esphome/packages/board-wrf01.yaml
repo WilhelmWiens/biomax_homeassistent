@@ -1,0 +1,22 @@
+# DeviceDrive WRF01-M24A Wi-Fi module in the IO box (ESP-WROOM-02 / ESP8266).
+# Captured with the original firmware (2026-12-24): UART0 at 115200 8N1, JSON messages ending in
+# 0x04 in both directions.
+# Flash: 2 MB (esptool flash_id: a1/4015), QIO, 40 MHz. The original firmware's image header
+# says 1 MB, and some module variants may really have 1 MB: check with esptool flash_id and,
+# on a 1 MB module, use `board: esp01_1m` (the build fits 1 MB with OTA).
+esp8266:
+  board: esp_wroom_02
+
+# UART0 (GPIO1/GPIO3) goes to the IO box STM32, so the log goes to UART1: TX only, on GPIO2 (unused pin).
+logger:
+  hardware_uart: UART1
+
+uart:
+  id: biomax_uart
+  tx_pin: GPIO1
+  rx_pin: GPIO3
+  baud_rate: 115200
+  data_bits: 8
+  parity: NONE
+  stop_bits: 1
+  rx_buffer_size: 2048

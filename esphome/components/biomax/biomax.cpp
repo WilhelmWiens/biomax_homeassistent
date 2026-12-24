@@ -58,7 +58,9 @@ void BioMax::setup() {
 }
 
 void BioMax::dump_config() {
-  ESP_LOGCONFIG(TAG, "BioMax IO-box emulation");
+  ESP_LOGCONFIG(TAG, "BioMax %s",
+                this->io_.link() == biomax_protocol::Link::WIFI_MODULE ? "Wi-Fi module (WRF01) emulation"
+                                                                       : "IO-box emulation");
   ESP_LOGCONFIG(TAG, "  Settings: %u", static_cast<unsigned>(this->settings_.size()));
 }
 
@@ -72,6 +74,7 @@ void BioMax::loop() {
     }
     this->io_.on_byte(byte, now);
   }
+  this->io_.poll(now);
 
   if (!this->io_.tx().empty()) {
     this->write_array(this->io_.tx().data(), this->io_.tx().size());
