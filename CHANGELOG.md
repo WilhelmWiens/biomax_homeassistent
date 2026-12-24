@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.1 – 2026-12-24
+
+- Fix: when no Wi-Fi/cloud answer is pending, the ESP now answers an id3 poll with flags `0x40`
+  and an empty payload, like the original IO box does (it used to set the no-data bit, `0x50`).
+  Checked against a capture of the original IO box.
+
 ## v1.0.0 – 2026-12-21
 
 First release.
