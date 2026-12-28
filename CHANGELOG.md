@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.3.1 – unreleased
+
+- Fix: "Minimum burner output" showed the hardware version, "Hardware version" showed part of the
+  software version, and the fan speed limits stayed unknown. The controller numbers these values
+  41 to 44, not 38 to 41. Only the display was wrong; nothing on the stove was changed.
+
 ## v1.3.0 – 2026-12-28
 
 - New: "Alarm", "Alarm active" and "Boiler state" show the alarm and the state as readable text.

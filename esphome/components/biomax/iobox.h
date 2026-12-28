@@ -18,7 +18,10 @@ namespace biomax_protocol {
 constexpr uint8_t CONTROLLER_ADDRESS = 0x01;
 constexpr uint8_t MODULE_ADDRESS = 0x10;
 constexpr size_t STATUS_COUNT = 19;
-constexpr size_t REPORT_COUNT = 42;   // cfg_data_1 report ids 0..41
+// cfg_data_1 report ids 0..44. The controller sends id 38 three times with its software version (for
+// example 1, 40, 1), so the ids after it are 41 to 44; there is no 39 or 40.
+constexpr size_t REPORT_COUNT = 45;
+constexpr uint8_t FIRST_READ_ONLY_ID = 41;  // hardware version, fan limits, minimum output
 constexpr size_t SETTING_COUNT = 38;  // cfg_data_1 ids 0..37 can be written
 constexpr uint32_t FRAME_GAP_MS = 1000;
 constexpr uint32_t ONLINE_TIMEOUT_MS = 30000;

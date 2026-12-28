@@ -60,12 +60,12 @@ SENSORS = (
     "igniter",
 )
 
-# Read-only controller settings, reported as cfg_data_1 ids 38 to 41.
+# Read-only controller settings, reported as cfg_data_1 ids 41 to 44 (id 38 is the software version).
 REPORT_SENSORS = {
-    "hardware_version": 38,
-    "fan_rpm_low": 39,
-    "fan_rpm_high": 40,
-    "min_performance": 41,
+    "hardware_version": 41,
+    "fan_rpm_low": 42,
+    "fan_rpm_high": 43,
+    "min_performance": 44,
 }
 
 # Settings 35..37 are floats, these are 16 bit, all others 8 bit (controller firmware).

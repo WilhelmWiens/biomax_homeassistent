@@ -193,8 +193,8 @@ void BioMax::publish_settings_() {
     if (this->io_.cfg_known(setting->get_parameter()))
       setting->publish_state(this->io_.cfg_value(setting->get_parameter()) * setting->get_scale());
   for (size_t i = 0; i < 4; ++i)
-    if (this->report_sensors_[i] != nullptr && this->io_.cfg_known(38 + i))
-      this->report_sensors_[i]->publish_state(this->io_.cfg_value(38 + i));
+    if (this->report_sensors_[i] != nullptr && this->io_.cfg_known(biomax_protocol::FIRST_READ_ONLY_ID + i))
+      this->report_sensors_[i]->publish_state(this->io_.cfg_value(biomax_protocol::FIRST_READ_ONLY_ID + i));
 }
 
 void BioMax::update_network_() {

@@ -75,8 +75,8 @@ class BioMax : public Component, public uart::UARTDevice {
   void set_fuse_status_sensor(sensor::Sensor *sensor) { sensors_[16] = sensor; }
   void set_auger_sensor(sensor::Sensor *sensor) { sensors_[17] = sensor; }
   void set_igniter_sensor(sensor::Sensor *sensor) { sensors_[18] = sensor; }
-  // Read-only controller settings (report ids 38 to 41).
-  void set_report_sensor(uint8_t parameter, sensor::Sensor *sensor) { report_sensors_[parameter - 38] = sensor; }
+  // Read-only controller settings (report ids 41 to 44).
+  void set_report_sensor(uint8_t parameter, sensor::Sensor *sensor) { report_sensors_[parameter - biomax_protocol::FIRST_READ_ONLY_ID] = sensor; }
 
   void set_relay_output_binary_sensor(binary_sensor::BinarySensor *sensor) { relay_output_ = sensor; }
   void set_triac_output_binary_sensor(binary_sensor::BinarySensor *sensor) { triac_output_ = sensor; }

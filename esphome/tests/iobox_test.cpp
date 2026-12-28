@@ -279,9 +279,10 @@ static void test_settings() {
   assert(a == std::string(R"({"response":"OK","cfg_data_1":{"000":65,"010":65535,"035":5.500000}})") + '\x04');
 
   // The controller confirms by reporting its settings after applying them.
-  feed(box, json_write(R"({"cfg_data_1":{"000":65,"010":65535,"035":5.500000,"036":0.005000,"041":18}})"));
+  feed(box, json_write(R"({"cfg_data_1":{"000":65,"010":65535,"035":5.500000,"036":0.005000,"038":1,"038":40,"038":1,"041":4,"042":500,"043":1800,"044":18}})"));
   take_replies(box);
-  assert(box.cfg_seq() == 1 && box.cfg_known(0) && box.cfg_value(0) == 65 && box.cfg_known(41));
+  assert(box.cfg_seq() == 1 && box.cfg_known(0) && box.cfg_value(0) == 65 && box.cfg_value(41) == 4);
+  assert(box.cfg_value(42) == 500 && box.cfg_value(43) == 1800 && box.cfg_value(44) == 18 && !box.cfg_known(39));
   assert(std::fabs(box.cfg_value(36) - 0.005f) < 1e-6f && !box.cfg_known(1));
   a = exchange(box, R"({"status_info":{"000":4}})");
   assert(a == std::string(R"({"response":"OK","cfg_data":false})") + '\x04');
