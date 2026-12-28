@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.2.1 – unreleased
+## v1.2.1 – 2026-12-28
 
 - Fix: the stove showed a Wi-Fi signal strength of -1000. The controller asks for it every 30 s and
   now gets the real value (dBm).
