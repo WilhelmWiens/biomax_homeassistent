@@ -189,6 +189,9 @@ void BioMax::publish_settings_() {
   if (this->io_.cfg_seq() == this->cfg_seq_ && !failed)
     return;
   this->cfg_seq_ = this->io_.cfg_seq();
+  if (this->software_version_ != nullptr && !this->io_.software_version().empty() &&
+      this->software_version_->state != this->io_.software_version())
+    this->software_version_->publish_state(this->io_.software_version());
   for (auto *setting : this->settings_)
     if (this->io_.cfg_known(setting->get_parameter()))
       setting->publish_state(this->io_.cfg_value(setting->get_parameter()) * setting->get_scale());

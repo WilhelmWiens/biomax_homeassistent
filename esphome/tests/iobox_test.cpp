@@ -548,7 +548,25 @@ static void test_texts() {
   assert(boiler_state_text(8) == "Unknown state (8)");
 }
 
+static void test_software_version() {
+  IoBox box;
+  const auto version = [&box](const std::string &fields) {
+    exchange(box, R"({"cfg_data_1":{"000":65)" + fields + "}}");
+    return box.software_version();
+  };
+  assert(box.software_version().empty());
+  // Incomplete or odd reports leave it alone.
+  assert(version("").empty() && version(R"(,"038":1)").empty() && version(R"(,"038":1,"038":40)").empty());
+  assert(version(R"(,"038":1,"038":40,"038":1,"038":2)").empty() && version(R"(,"038":1,"038":"x","038":1)").empty());
+  assert(version(R"(,"037":0.000000,"038":1,"038":40,"038":1,"041":4)") == "1.40.1");
+  assert(version("") == "1.40.1");
+  assert(version(R"(,"038":1,"038":41,"038":0,"041":4)") == "1.41");
+  assert(version(R"(,"038":1,"038":2,"038":3)") == "1.02.3");
+  assert(box.cfg_value(41) == 4);
+}
+
 int main() {
+  test_software_version();
   test_command_states();
   test_command_result();
   test_command_queue();

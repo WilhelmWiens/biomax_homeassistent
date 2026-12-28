@@ -217,6 +217,8 @@ class IoBox {
   bool cfg_known(uint8_t id) const { return id < REPORT_COUNT && cfg_known_[id]; }
   float cfg_value(uint8_t id) const { return cfg_[id]; }
   uint32_t cfg_seq() const { return cfg_seq_; }
+  // For example "1.40.1"; empty until the first settings report.
+  const std::string &software_version() const { return software_version_; }
   uint32_t settings_failed() const { return settings_failed_; }
 
   uint32_t rx_frames() const { return rx_frames_; }
@@ -494,6 +496,7 @@ class IoBox {
       }
     } else if (document["cfg_data_1"].is<JsonObject>()) {
       last_rx_ = "id3 json cfg_data_1";
+      read_software_version_(std::string(reinterpret_cast<const char *>(data), length));
       handle_report_(document["cfg_data_1"].as<JsonObject>());
       add_cloud_answer_(now);
     } else if (!document["cfg_req"].isNull()) {
@@ -627,6 +630,31 @@ class IoBox {
     ++status_seq_;
   }
 
+  // The settings report has the key "038" three times: major, minor and patch of the controller's
+  // software version. A JSON object keeps only the last one, so read them in order from the text.
+  void read_software_version_(const std::string &text) {
+    static const std::string KEY = "\"038\":";
+    long parts[3];
+    size_t count = 0;
+    for (size_t at = text.find(KEY); at != std::string::npos; at = text.find(KEY, at + KEY.size())) {
+      const char *start = text.c_str() + at + KEY.size();
+      char *end = nullptr;
+      const long value = std::strtol(start, &end, 10);
+      if (count == 3 || end == start || value < 0 || value > 999)
+        return;
+      parts[count++] = value;
+    }
+    if (count != 3)
+      return;
+    // Written like the controller does: 1.40.1, but 1.41 without a patch number.
+    char version[16];
+    if (parts[2] != 0)
+      std::snprintf(version, sizeof(version), "%ld.%02ld.%ld", parts[0], parts[1], parts[2]);
+    else
+      std::snprintf(version, sizeof(version), "%ld.%02ld", parts[0], parts[1]);
+    software_version_ = version;
+  }
+
   void handle_report_(JsonObject report) {
     for (JsonPair item : report) {
       char *end = nullptr;
@@ -671,6 +699,7 @@ class IoBox {
   float cfg_[REPORT_COUNT]{};
   bool cfg_known_[REPORT_COUNT]{};
   uint32_t cfg_seq_{0};
+  std::string software_version_;
   Pending pending_[SETTING_COUNT]{};
   bool want_interval_{true};
   uint32_t status_interval_s_{0};

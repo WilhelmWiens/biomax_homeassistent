@@ -91,6 +91,7 @@ class BioMax : public Component, public uart::UARTDevice {
   void set_alarm_text_text_sensor(text_sensor::TextSensor *sensor) { alarm_text_ = sensor; }
   void set_boiler_state_text_text_sensor(text_sensor::TextSensor *sensor) { boiler_state_text_ = sensor; }
   void set_last_command_text_sensor(text_sensor::TextSensor *sensor) { last_command_ = sensor; }
+  void set_software_version_text_sensor(text_sensor::TextSensor *sensor) { software_version_ = sensor; }
   void set_last_reply_text_sensor(text_sensor::TextSensor *sensor) { last_reply_ = sensor; }
 
   void set_simulated_temperature_number(SimulatedTemperature *number, float initial) {
@@ -135,6 +136,7 @@ class BioMax : public Component, public uart::UARTDevice {
   text_sensor::TextSensor *alarm_text_{nullptr};
   text_sensor::TextSensor *boiler_state_text_{nullptr};
   text_sensor::TextSensor *last_command_{nullptr};
+  text_sensor::TextSensor *software_version_{nullptr};
   SimulatedTemperature *simulated_temperature_{nullptr};
   SimulatedInput *simulated_input_{nullptr};
   std::vector<Setting *> settings_;

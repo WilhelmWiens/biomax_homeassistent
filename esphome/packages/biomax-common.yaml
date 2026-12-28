@@ -147,6 +147,8 @@ biomax:
     name: Last request from BioMax
   last_reply:
     name: Last reply to BioMax
+  software_version:
+    name: Controller software version
 
   # All settings the controller accepts. Entities marked disabled_by_default are for commissioning
   # or calibration and can be enabled in Home Assistant. Ranges are conservative limits chosen here,

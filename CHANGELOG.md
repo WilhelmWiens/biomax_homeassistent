@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.4.0 – unreleased
+
+- New: "Controller software version" (diagnostic), for example 1.40.1.
+
 ## v1.3.1 – 2026-12-28
 
 - Fix: "Minimum burner output" showed the hardware version, "Hardware version" showed part of the

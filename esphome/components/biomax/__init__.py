@@ -90,6 +90,7 @@ COUNTERS = {
 TEXT_SENSORS = {
     "last_request": "set_last_request_text_sensor",
     "last_reply": "set_last_reply_text_sensor",
+    "software_version": "set_software_version_text_sensor",
 }
 
 STATE_TEXT_SENSORS = {

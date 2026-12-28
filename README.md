@@ -193,7 +193,7 @@ To go back, write your backup with `esptool.py write_flash 0x0 wrf01-backup.bin`
 | Simulated hot-water temperature | Temperature the controller reads from the IO box sensor input (survives reboot). Enable "IO box hot-water temperature" to see it come back through the controller |
 | Simulated external input | On = the external start/stop contact is closed |
 | All 38 controller settings | Numbers you can read and change (see Settings) |
-| Controller online, Packets received from BioMax, Packets sent to BioMax, Invalid packets received, Last request from BioMax, Last reply to BioMax | Diagnostics |
+| Controller online, Packets received from BioMax, Packets sent to BioMax, Invalid packets received, Last request from BioMax, Last reply to BioMax, Controller software version | Diagnostics |
 
 Stove data is refreshed every 10 seconds (`status_interval` in `esphome/packages/biomax-common.yaml`,
 1 s to 5 min). The controller itself reports only every 5 minutes, so right after the ESP starts
