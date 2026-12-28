@@ -1,10 +1,11 @@
 # Changelog
 
-## v1.3.1 – unreleased
+## v1.3.1 – 2026-12-28
 
 - Fix: "Minimum burner output" showed the hardware version, "Hardware version" showed part of the
   software version, and the fan speed limits stayed unknown. The controller numbers these values
   41 to 44, not 38 to 41. Only the display was wrong; nothing on the stove was changed.
+- README: how to open the hidden service menu on the stove, and what its unlabelled button does.
 
 ## v1.3.0 – 2026-12-28
 

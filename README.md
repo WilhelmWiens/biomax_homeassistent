@@ -280,6 +280,9 @@ The hidden menu contains:
 - test menus that switch outputs directly (fan, ash plate, auger, igniter)
 - **load the defaults of the boiler model**: overwrites your settings
 - auger dose on-time, and the ignition and fan settings
+- on the second page, top right, a **button without a label**: the minimum burner output in percent
+  (10 to 100, factory default 18). It is the same value as "MIN. PERF." ("MIN YDELSE", "MIN. BETRIEB")
+  in the normal menu, so use that one instead
 
 **Warning:** this menu is meant for service. The output tests can run the auger and the igniter by
 hand, so use them only with the stove stopped and cold, and while you stand next to it. Note down or
