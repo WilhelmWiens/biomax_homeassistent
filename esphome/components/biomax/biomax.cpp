@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "esphome/components/network/util.h"
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 
@@ -137,6 +138,21 @@ void BioMax::publish_settings_() {
       this->report_sensors_[i]->publish_state(this->io_.cfg_value(38 + i));
 }
 
+void BioMax::update_ip_() {
+#ifdef USE_NETWORK
+  // Not connected includes "only the fallback access point is up": keep the last station address.
+  if (!network::is_connected())
+    return;
+  for (const auto &ip : network::get_ip_addresses()) {
+    if (ip.is_set() && ip.is_ip4()) {
+      char text[network::IP_ADDRESS_BUFFER_SIZE];
+      this->io_.set_ip(ip.str_to(text));
+      return;
+    }
+  }
+#endif
+}
+
 void BioMax::publish_diagnostics_(uint32_t now) {
   const bool online = this->io_.online(now);
   if (this->controller_online_ != nullptr && (!this->online_published_ || online != this->online_)) {
@@ -148,6 +164,7 @@ void BioMax::publish_diagnostics_(uint32_t now) {
   if (static_cast<uint32_t>(now - this->last_diagnostics_) < DIAGNOSTICS_INTERVAL_MS)
     return;
   this->last_diagnostics_ = now;
+  this->update_ip_();
   if (this->rx_frames_ != nullptr)
     this->rx_frames_->publish_state(this->io_.rx_frames());
   if (this->tx_frames_ != nullptr)

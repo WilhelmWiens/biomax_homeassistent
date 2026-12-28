@@ -226,6 +226,16 @@ static void test_devicedrive() {
   assert(count_of(a, '\x04') == 1 && a.find(R"("connection_status":"GOT_IP")") != std::string::npos);
   assert(box.last_rx() == "id3 json devicedrive status");
 
+  assert(a == std::string(R"({"devicedrive":{"status":{"connection_status":"GOT_IP","connection_ip":"0.0.0.0","local_visibility":"OFF","last_error_code":"NONE","last_error_msg":"NONE","successful_transfer_cnt":"0","subscribed":0}}})") + '\x04');
+
+  // Once known, the real address is reported, also in the second message of a setup answer.
+  box.set_ip("192.168.1.23");
+  a = exchange(box, R"({"devicedrive":{"command":"status"}})");
+  assert(a.find(R"("connection_ip":"192.168.1.23")") != std::string::npos);
+  a = exchange(box, R"({"devicedrive":{"command":"setup", "silent_connect":"0"}})");
+  assert(count_of(a, '\x04') == 2 && a.find(R"("connection_ip":"192.168.1.23")") > a.find('\x04'));
+  assert(a.find("192.168.1.23") != std::string::npos);
+
   a = exchange(box, R"({"devicedrive":{"command":"introspect", "interfaces":["com.danotek.dtx9006","","",""]}})");
   assert(a == std::string(R"({"devicedrive":{"result":"OK"}})") + '\x04');
 

@@ -17,5 +17,16 @@ to map each IO-box function to real hardware on the ESP, next to the simulated e
 ## Wi-Fi Module build: test with a controller
 
 The Wi-Fi Module build (`link: wifi_module`, beta since v1.1.0) boots on a real IO box, joins
-Wi-Fi and connects to Home Assistant. Still to check with a stove controller on the bus: the
-stove data, the settings, and the DeviceDrive `setup`/`status` answers. Then drop "beta".
+Wi-Fi and connects to Home Assistant. Still to check with a stove controller on the bus:
+
+- [ ] Update over Wi-Fi: the module boots and returns in Home Assistant.
+- [ ] Controller connected, its Wi-Fi option on: "Controller online" is on, the packet counter rises.
+- [ ] Stove data: plausible values, a new report about every 10 s.
+- [ ] Settings: all 38 load; a harmless change (hot-water setpoint by 1 °C) is confirmed, then restored.
+- [ ] Controller restart: data and settings return without touching the module.
+- [ ] Module restart: data returns; note how long it takes.
+- [ ] Home Assistant stopped for more than 15 minutes: the module does not reboot.
+- [ ] Wi-Fi switched off at the router: "BioMax Setup" opens, takes another Wi-Fi, and the module reconnects.
+- [ ] The controller's Wi-Fi screen shows connected; note whether the real IP appears.
+
+Then drop "beta".

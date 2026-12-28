@@ -99,6 +99,7 @@ class BioMax : public Component, public uart::UARTDevice {
   void publish_outputs_();
   void publish_settings_();
   void publish_diagnostics_(uint32_t now);
+  void update_ip_();
 
   biomax_protocol::IoBox io_;
   sensor::Sensor *sensors_[biomax_protocol::STATUS_COUNT]{};

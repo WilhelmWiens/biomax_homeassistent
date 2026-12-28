@@ -1,7 +1,7 @@
 # BioMax Wi-Fi Module (beta): ESPHome on the IO box's own WRF01-M24A Wi-Fi module (ESP8266).
 # Paste this into a new device in the Home Assistant ESPHome add-on. Your secrets.yaml needs
-# wifi_ssid, wifi_password and biomax_api_key. The first install has to go over a serial
-# programmer with the STM32 held in reset: see the README. Later updates go over Wi-Fi.
+# wifi_ssid, wifi_password, biomax_ap_password and biomax_api_key. The first install has to go
+# over a serial programmer with the STM32 held in reset: see the README. Later updates go over Wi-Fi.
 esphome:
   name: biomax-wifi
   friendly_name: BioMax Wi-Fi Module

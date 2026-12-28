@@ -82,7 +82,8 @@ this repository at the release tag and compiles it.
 2. Replace the YAML with the contents of
    [`esphome/install/biomax-iobox-xiao-esp32c3.yaml`](esphome/install/biomax-iobox-xiao-esp32c3.yaml)
    (or the `esp32c6` file).
-3. In **Secrets**, make sure `wifi_ssid`, `wifi_password` and `biomax_api_key` exist (see
+3. In **Secrets**, make sure `wifi_ssid`, `wifi_password`, `biomax_ap_password` and
+   `biomax_api_key` exist (see
    [`esphome/secrets.example.yaml`](esphome/secrets.example.yaml)).
 4. Install. The first install has to go over USB.
 
@@ -101,6 +102,15 @@ the files with `scp` and deletes nothing there.
 
 The device appears in **Settings → Devices & Services → ESPHome**.
 
+### Wi-Fi name or password changed
+
+When the device cannot reach your Wi-Fi, it opens its own access point, **BioMax Setup**. Join it
+with the password from `biomax_ap_password`, open `http://192.168.4.1` if no page appears by
+itself, and enter the new Wi-Fi. Also change `wifi_ssid` and `wifi_password` in your secrets, so
+the next install has the new values.
+
+The device keeps answering the controller while Wi-Fi or Home Assistant is away; it does not reboot.
+
 ## BioMax Wi-Fi Module build (beta)
 
 **Status:** flashed on a real IO box (2 MB WRF01-M24A): boots, joins Wi-Fi and connects to Home
@@ -113,8 +123,10 @@ the controller's JSON (`status_info`, `cfg_data_1`, DeviceDrive `setup`/`status`
 The component answers like the module and the cloud (`link: wifi_module`), so no RS-485
 transceiver is needed.
 
+- The controller always gets the connection status `GOT_IP`, also while Wi-Fi is down, so that it
+  keeps sending data. The IP address is the module's real one (`0.0.0.0` until it first connects).
 - Not available in this mode: IO box relay/triac state, simulated temperature and contact.
-- Build size: about 400 KB flash and 36 KB static RAM. The config targets 2 MB flash
+- Build size: about 450 KB flash and 38 KB static RAM. The config targets 2 MB flash
   (`board: esp_wroom_02`); the build also fits a 1 MB module with OTA (`board: esp01_1m`).
 - UART0 (GPIO1/GPIO3) goes to the STM32, so the log is on UART1, TX on **GPIO2** (unused pin).
 
@@ -147,8 +159,8 @@ Measured on the original firmware with a logic analyzer:
 
 1. **Build in Home Assistant.** In the ESPHome add-on create a new device, replace its YAML with
    [`esphome/install/biomax-wifi-wrf01.yaml`](esphome/install/biomax-wifi-wrf01.yaml), and make
-   sure **Secrets** has `wifi_ssid`, `wifi_password` and `biomax_api_key`. Then **Install →
-   Manual download** and save the firmware (`.bin`).
+   sure **Secrets** has `wifi_ssid`, `wifi_password`, `biomax_ap_password` and `biomax_api_key`.
+   Then **Install → Manual download** and save the firmware (`.bin`).
 2. **First flash over serial** (the module has no OTA yet). You need a 3.3 V USB-serial adapter
    and access to the module's pins and the STM32's NRST (see "Before the first flash" below):
    `esptool.py --port <port> write_flash 0x0 <firmware>.bin`.
@@ -279,8 +291,8 @@ component implements.
 | 2 | write (cmd 1) | bit 0 relay, bit 1 triac | outputs; the box echoes the value | yes |
 | 3 | read/write (cmd 4) | JSON ending in `0x04` | DeviceDrive cloud channel | yes |
 | 4 | write (any cmd/payload) | — | **resets the Wi-Fi module** (see below) | no (the ESP echoes it) |
-| 5 | read | observed `0x000027d8` (10200) | STM32-internal register; the controller never polls it | no |
-| 6 | read | observed `0x00000001` | STM32-internal register; the controller never polls it | no |
+| 5 | read | observed `0x000027d8` (10200) | STM32-internal register; the controller never polls it | yes (fixed captured value) |
+| 6 | read | observed `0x00000001` | STM32-internal register; the controller never polls it | yes (fixed captured value) |
 
 The controller only ever uses ids 0 to 4; ids 5 and 6 are extra registers the IO box answers
 but nothing on the bus asks for, so their meaning is not known (the STM32 firmware was not
@@ -320,10 +332,10 @@ the direction pin wiring and that `flow_control_pin` matches your board.
 **Wi-Fi Module: no data, counters at 0:** the STM32 only forwards what the controller sends, so
 the counters stay at 0 until the controller is connected and has the Wi-Fi option enabled.
 
-**Build fails:** make sure `secrets.yaml` has `wifi_ssid`, `wifi_password` and `biomax_api_key`.
-With the Home Assistant install, the ESPHome machine needs internet access to GitHub and the
-`ref:` must name an existing release. With the manual copy, `biomax-iobox-*.yaml`, `packages/`
-and `components/` must all be in the ESPHome config folder.
+**Build fails:** make sure `secrets.yaml` has `wifi_ssid`, `wifi_password`, `biomax_ap_password`
+and `biomax_api_key`. With the Home Assistant install, the ESPHome machine needs internet access
+to GitHub and the `ref:` must name an existing release. With the manual copy, `biomax-iobox-*.yaml`,
+`packages/` and `components/` must all be in the ESPHome config folder.
 
 ## Development
 

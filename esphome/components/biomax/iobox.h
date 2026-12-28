@@ -48,6 +48,8 @@ class IoBox {
   void set_input_closed(bool closed) { input_closed_ = closed; }
   // Seconds between the controller's status reports; 0 leaves the controller's default.
   void set_status_interval(uint32_t seconds) { status_interval_s_ = seconds; }
+  // Station IP address reported to the controller in the link status.
+  void set_ip(const std::string &ip) { ip_ = ip; }
   float temperature() const { return temperature_; }
   bool input_closed() const { return input_closed_; }
 
@@ -129,8 +131,6 @@ class IoBox {
   };
 
   static constexpr const char *RESULT_OK = R"({"devicedrive":{"result":"OK"}})";
-  static constexpr const char *LINK_UP =
-      R"({"devicedrive":{"status":{"connection_status":"GOT_IP","connection_ip":"0.0.0.0","local_visibility":"OFF","last_error_code":"NONE","last_error_msg":"NONE","successful_transfer_cnt":"0","subscribed":0}}})";
   static constexpr uint32_t ID5_VALUE = 0x000027d8;  // captured from the original IO box
   static constexpr uint32_t ID6_VALUE = 0x00000001;  // captured from the original IO box
   static constexpr const char *CLOUD_OK = R"({"response":"OK","cfg_data":false})";
@@ -300,6 +300,15 @@ class IoBox {
     response_ += '\x04';
   }
 
+  // Link status for the controller. It is always GOT_IP, also while Wi-Fi is down: how the controller
+  // reacts to the original module's other states (CONNECTING, NO_AP_FOUND, ...) is untested.
+  void add_link_up_() {
+    const std::string status = R"({"devicedrive":{"status":{"connection_status":"GOT_IP","connection_ip":")" + ip_ +
+                               R"(","local_visibility":"OFF","last_error_code":"NONE","last_error_msg":"NONE",)"
+                               R"("successful_transfer_cnt":"0","subscribed":0}}})";
+    add_response_(status.c_str());
+  }
+
   // Answer to a controller report: a cloud acknowledgement, optionally carrying settings.
   void add_cloud_answer_(uint32_t now) {
     std::string settings;
@@ -378,11 +387,11 @@ class IoBox {
       if (command == "status") {
         want_report_ = true;
         want_interval_ = true;
-        add_response_(LINK_UP);
+        add_link_up_();
       } else if (command == "setup" && (!drive["silent_connect"].isNull() ||
                                         std::string(drive["visibility"] | "") == "0")) {
         add_response_(RESULT_OK);
-        add_response_(LINK_UP);
+        add_link_up_();
       } else {
         add_response_(RESULT_OK);
       }
@@ -437,6 +446,7 @@ class IoBox {
   uint32_t last_frame_ms_{0};
   bool seen_frame_{false};
 
+  std::string ip_{"0.0.0.0"};
   float temperature_{20.0f};
   bool input_closed_{false};
 

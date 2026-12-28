@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.2.0 – unreleased
+
+- **Before updating: add `biomax_ap_password` (8 characters or more) to your ESPHome secrets.** The
+  build fails without it.
+- New: when the Wi-Fi cannot be reached, the device opens the access point "BioMax Setup", where you
+  can enter another Wi-Fi. No serial flashing needed after a Wi-Fi change.
+- The device no longer reboots after 15 minutes without Wi-Fi or Home Assistant.
+- The controller gets the device's real IP address in the link status instead of `0.0.0.0`.
+- README: ids 5 and 6 are marked as emulated (since v1.1.0).
+
 ## v1.1.0 – 2026-12-24
 
 - **New: BioMax Wi-Fi Module build (beta).** ESPHome on the IO box's own WRF01-M24A Wi-Fi module
