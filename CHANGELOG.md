@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.1 – 2026-12-28
+
+- Removed: "Minimum burner output", "Fan speed low limit" and "Fan speed high limit". They always
+  stayed unknown, because the controller (firmware 1.40.1 and 1.41) does not send these values. See
+  "MIN. PERF." on the stove for the minimum output. This corrects the notes of v1.3.1 and v1.4.0.
+
 ## v1.4.0 – 2026-12-28
 
 - New: "Controller software version" (diagnostic), for example 1.40.1.

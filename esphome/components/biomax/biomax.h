@@ -124,7 +124,8 @@ class BioMax : public Component, public uart::UARTDevice {
   binary_sensor::BinarySensor *relay_output_{nullptr};
   binary_sensor::BinarySensor *triac_output_{nullptr};
   binary_sensor::BinarySensor *controller_online_{nullptr};
-  sensor::Sensor *report_sensors_[4]{};
+  static constexpr size_t REPORT_SENSOR_COUNT = biomax_protocol::REPORT_COUNT - biomax_protocol::FIRST_READ_ONLY_ID;
+  sensor::Sensor *report_sensors_[REPORT_SENSOR_COUNT]{};
   sensor::Sensor *rx_frames_{nullptr};
   sensor::Sensor *tx_frames_{nullptr};
   sensor::Sensor *rx_errors_{nullptr};

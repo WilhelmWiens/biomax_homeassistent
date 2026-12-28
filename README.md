@@ -186,7 +186,7 @@ To go back, write your backup with `esptool.py write_flash 0x0 wrf01-backup.bin`
 
 | Entity | Purpose |
 |---|---|
-| Boiler/flue/hot-water temperature, flame light, burner output, fan speed/output, silo content, ignition count, boiler state, alarm code, external input, fuse status, auger, igniter, minimum burner output | Stove data reported by the controller. Language, thermal switch, ash end switch, hardware version, fan speed limits and the "IO box hot-water temperature" sensor are disabled by default |
+| Boiler/flue/hot-water temperature, flame light, burner output, fan speed/output, silo content, ignition count, boiler state, alarm code, external input, fuse status, auger, igniter | Stove data reported by the controller. Language, thermal switch, ash end switch, hardware version and the "IO box hot-water temperature" sensor are disabled by default |
 | Boiler state, Alarm, Alarm active | Readable state and alarm; use "Alarm active" for notifications (see [Alarms](#alarms)) |
 | Start, Stop, Reset alarm, Last command | Remote control; Start is disabled by default (see [Remote control](#remote-control)) |
 | IO box relay, IO box triac | Outputs the controller switches (read only) |
@@ -282,7 +282,7 @@ The hidden menu contains:
 - auger dose on-time, and the ignition and fan settings
 - on the second page, top right, a **button without a label**: the minimum burner output in percent
   (10 to 100, factory default 18). It is the same value as "MIN. PERF." ("MIN YDELSE", "MIN. BETRIEB")
-  in the normal menu, so use that one instead
+  in the normal menu, so use that one instead. The controller does not send this value over Wi-Fi
 
 **Warning:** this menu is meant for service. The output tests can run the auger and the igniter by
 hand, so use them only with the stove stopped and cold, and while you stand next to it. Note down or

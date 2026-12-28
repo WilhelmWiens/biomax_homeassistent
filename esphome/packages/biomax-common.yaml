@@ -91,20 +91,8 @@ biomax:
     name: Auger
   igniter:
     name: Igniter
-  min_performance:
-    name: Minimum burner output
-    unit_of_measurement: "%"
-    state_class: measurement
   hardware_version:
     name: Hardware version
-    disabled_by_default: true
-  fan_rpm_low:
-    name: Fan speed low limit
-    unit_of_measurement: rpm
-    disabled_by_default: true
-  fan_rpm_high:
-    name: Fan speed high limit
-    unit_of_measurement: rpm
     disabled_by_default: true
 
   alarm_text:
