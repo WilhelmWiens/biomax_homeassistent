@@ -26,7 +26,7 @@ Wi-Fi and connects to Home Assistant. Still to check with a stove controller on 
 - [ ] Controller restart: data and settings return without touching the module.
 - [ ] Module restart: data returns; note how long it takes.
 - [ ] Home Assistant stopped for more than 15 minutes: the module does not reboot.
-- [ ] Wi-Fi switched off at the router: "BioMax Setup" opens, takes another Wi-Fi, and the module reconnects.
+- [x] Wi-Fi switched off at the router: "BioMax Setup" opens, takes another Wi-Fi, and the module reconnects.
 - [ ] The controller's Wi-Fi screen shows connected; note whether the real IP appears.
 - [x] The controller shows a real Wi-Fi signal strength (about -30 to -90) instead of -1000 (fixed after v1.2.0).
 

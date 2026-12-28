@@ -113,9 +113,9 @@ The device keeps answering the controller while Wi-Fi or Home Assistant is away;
 
 ## BioMax Wi-Fi Module build (beta)
 
-**Status:** runs on a real IO box (2 MB WRF01-M24A) with a stove controller: stove data and
-reading and changing settings, start and stop work. Restart and Wi-Fi failure tests are still open, see
-[TODO.md](TODO.md). Feedback welcome.
+**Status:** runs on a real IO box (2 MB WRF01-M24A) with a stove controller: stove data,
+reading and changing settings, start and stop, and the "BioMax Setup" access point work. Restart
+tests are still open, see [TODO.md](TODO.md). Feedback welcome.
 
 The IO box carries a DeviceDrive **WRF01-M24A** Wi-Fi module, an ESP-WROOM-02 (ESP8266) with
 DeviceDrive firmware. `esphome/biomax-wifi-wrf01.yaml` replaces that firmware with ESPHome. The IO box
