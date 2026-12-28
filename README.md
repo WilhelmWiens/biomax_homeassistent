@@ -255,6 +255,37 @@ until a setting is saved on its touchscreen.
 The ranges are conservative limits chosen here, not limits from the controller, which does no
 range checking on these values: a wrong value reaches the burner control.
 
+## Hidden service menu on the stove
+
+The controller has a hidden service menu. It opens from the stove's touchscreen, not from Home
+Assistant, and has no password. The steps come from the controller firmware (1.41 and 1.40.1) and
+use on a real stove.
+
+1. Wake the screen and go to the front screen with the picture of the boiler.
+2. Tap the **black door (hatch) of the boiler** in the picture about **6 times**. The firmware counts
+   5 taps; the first one may only wake the screen. Touching a menu button or the start/stop button in
+   between starts the count again.
+3. Leave the menu with its back button.
+
+Other taps on the front screen:
+
+| Tap | Effect |
+|---|---|
+| Clock, 3 to 4 times | Child lock (menu lock) on or off; a padlock shows |
+| Auger pipe, 3 to 4 times | Key data screen |
+
+The hidden menu contains:
+
+- PID gains
+- test menus that switch outputs directly (fan, ash plate, auger, igniter)
+- **load the defaults of the boiler model**: overwrites your settings
+- auger dose on-time, and the ignition and fan settings
+
+**Warning:** this menu is meant for service. The output tests can run the auger and the igniter by
+hand, so use them only with the stove stopped and cold, and while you stand next to it. Note down or
+photograph the current values before you change anything. Many of them are also available as
+[settings](#settings) in Home Assistant.
+
 ## Customize
 
 With the Home Assistant install (A) you can override single entities in your own YAML, for example:
