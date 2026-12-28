@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.2.0 – unreleased
+## v1.2.0 – 2026-12-28
 
 - **Before updating: add `biomax_ap_password` (8 characters or more) to your ESPHome secrets.** The
   build fails without it.
@@ -9,6 +9,8 @@
 - The device no longer reboots after 15 minutes without Wi-Fi or Home Assistant.
 - The controller gets the device's real IP address in the link status instead of `0.0.0.0`.
 - README: ids 5 and 6 are marked as emulated (since v1.1.0).
+- Host-tested and compiled for all boards; the new parts are not yet tested on real hardware. The
+  Wi-Fi Module build stays beta until it is tested with a stove controller.
 
 ## v1.1.0 – 2026-12-24
 
