@@ -187,6 +187,8 @@ To go back, write your backup with `esptool.py write_flash 0x0 wrf01-backup.bin`
 | Entity | Purpose |
 |---|---|
 | Boiler/flue/hot-water temperature, flame light, burner output, fan speed/output, silo content, ignition count, boiler state, alarm code, external input, fuse status, auger, igniter, minimum burner output | Stove data reported by the controller. Language, thermal switch, ash end switch, hardware version, fan speed limits and the "IO box hot-water temperature" sensor are disabled by default |
+| Boiler state, Alarm, Alarm active | Readable state and alarm; use "Alarm active" for notifications (see [Alarms](#alarms)) |
+| Start, Stop, Reset alarm, Last command | Remote control; Start is disabled by default (see [Remote control](#remote-control)) |
 | IO box relay, IO box triac | Outputs the controller switches (read only) |
 | Simulated hot-water temperature | Temperature the controller reads from the IO box sensor input (survives reboot). Enable "IO box hot-water temperature" to see it come back through the controller |
 | Simulated external input | On = the external start/stop contact is closed |
@@ -196,6 +198,46 @@ To go back, write your backup with `esptool.py write_flash 0x0 wrf01-backup.bin`
 Stove data is refreshed every 10 seconds (`status_interval` in `esphome/packages/biomax-common.yaml`,
 1 s to 5 min). The controller itself reports only every 5 minutes, so right after the ESP starts
 the first values can take up to 5 minutes; settings appear within seconds.
+
+## Alarms
+
+The texts come from the controller firmware. The checks are hints; the BioMax manual takes priority.
+Switch off the mains before opening the controller or the IO box.
+
+| Code | Alarm | What to check | Remote reset |
+|---|---|---|---|
+| 1 | Overheating | Let the boiler cool; pump and water flow | no |
+| 2 | Burner disconnected or pellet shaft hot | Thermal fuse on the drop tube, burn-back | no |
+| 4 | Start-up failed or no fuel | Pellets, igniter, burner | once, until the stove has burned again |
+| 5 | No fuel | Silo, auger, flame sensor | yes |
+| 6 | Ash plate fault | The ash plate did not reach its switch; look for a blockage | yes |
+| 7 / 8 | Boiler temperature sensor missing / defective | Sensor and cable | yes |
+| 9 / 10 | Flue temperature sensor missing / defective | Sensor and cable | yes |
+| 12 | Flue fan fault | Fan; the over-boil safety thermostat may have cut it off | yes |
+| 13 | Controller fuse blown | Fuse next to the transformer on the controller board (reported from hardware version 3) | yes |
+| 14 | Auger calibration needed | Weigh the auger dose again | yes |
+| 15 | IO box not responding | IO box power, its own fuse, the cable to the controller | yes |
+
+Other codes show as "Unknown alarm (code)" and cannot be reset remotely. If the IO box or the Wi-Fi
+module loses power, Home Assistant shows the device as unavailable instead of an alarm.
+
+## Remote control
+
+**Not yet tested on a real stove.** The commands were worked out from the controller firmware (1.41).
+**Start lights a real fire without anyone at the stove:** enable that button only if you accept that.
+
+- **Start** works only when the stove is stopped and has no alarm. With external start/stop enabled
+  and its contact open, the stove goes to "Waiting".
+- **Stop** works while the stove is running or waiting. Hot-water priority or an enabled external
+  contact can start the stove again by themselves in some states, as without this device.
+- **Reset alarm** clears the alarm and never starts the stove. The alarm can return if the fault is
+  still there. A failed start-up can be reset only once until the stove has burned again, because
+  repeated attempts can pile up unburnt pellets. The limit survives a restart of the device.
+- Each command is checked against the next stove report (about 10 s) and sent once, never repeated.
+  It expires after 30 s without a report, so keep `status_interval` below 30 s.
+- **Last command** shows whether the command was sent, confirmed or refused, and why.
+
+These buttons do not replace the stove's own safety functions or its main switch.
 
 ## Settings
 
@@ -274,6 +316,9 @@ ESPHome) and `biomax.h/.cpp` (UART, entities, publishing).
 - **Writing settings.** `{"response":"OK","cfg_data_1":{"000":65,"035":5.5}}` writes settings
   (ids 0 to 37). The controller applies them and sends a report, which the ESP uses as
   confirmation; unconfirmed settings are resent up to 3 times.
+- **Remote control.** `{"response":"OK","service":{"run_mode":"start"}}` acts like the stove's
+  start/stop button when the stove is stopped or in alarm, `"stop"` in every state except stopped. In
+  alarm both only clear the alarm, so the ESP always resets an alarm with `"stop"`.
 - **Report interval.** The controller sends `status_info` every 300000 ms by default.
   `{"service":{"interval":10}}` in an answer sets it in seconds; the ESP sends this once after
   start and after every controller handshake.

@@ -1,5 +1,5 @@
 import esphome.codegen as cg
-from esphome.components import binary_sensor, number, sensor, switch, text_sensor, uart
+from esphome.components import binary_sensor, button, number, sensor, switch, text_sensor, uart
 import esphome.config_validation as cv
 from esphome.const import (
     CONF_ID,
@@ -8,6 +8,7 @@ from esphome.const import (
     CONF_MIN_VALUE,
     CONF_STEP,
     DEVICE_CLASS_CONNECTIVITY,
+    DEVICE_CLASS_PROBLEM,
     DEVICE_CLASS_TEMPERATURE,
     ENTITY_CATEGORY_DIAGNOSTIC,
     STATE_CLASS_TOTAL_INCREASING,
@@ -16,7 +17,7 @@ from esphome.const import (
 
 DOMAIN = "biomax"
 DEPENDENCIES = ["uart"]
-AUTO_LOAD = ["json", "sensor", "binary_sensor", "text_sensor", "number", "switch"]
+AUTO_LOAD = ["json", "sensor", "binary_sensor", "text_sensor", "number", "switch", "button"]
 
 CONF_LINK = "link"
 LINK_IO_BOX = "io_box"
@@ -34,6 +35,8 @@ biomax_ns = cg.esphome_ns.namespace("biomax")
 BioMax = biomax_ns.class_("BioMax", cg.Component, uart.UARTDevice)
 SimulatedTemperature = biomax_ns.class_("SimulatedTemperature", number.Number, cg.Parented.template(BioMax))
 SimulatedInput = biomax_ns.class_("SimulatedInput", switch.Switch, cg.Parented.template(BioMax))
+CommandButton = biomax_ns.class_("CommandButton", button.Button, cg.Parented.template(BioMax))
+Command = cg.global_ns.namespace("biomax_protocol").enum("Command", is_class=True)
 Setting = biomax_ns.class_("Setting", number.Number, cg.Parented.template(BioMax))
 
 SENSORS = (
@@ -73,6 +76,7 @@ BINARY_SENSORS = {
     "relay_output": "set_relay_output_binary_sensor",
     "triac_output": "set_triac_output_binary_sensor",
     "controller_online": "set_controller_online_binary_sensor",
+    "alarm_active": "set_alarm_active_binary_sensor",
 }
 
 COUNTERS = {
@@ -86,6 +90,18 @@ COUNTERS = {
 TEXT_SENSORS = {
     "last_request": "set_last_request_text_sensor",
     "last_reply": "set_last_reply_text_sensor",
+}
+
+STATE_TEXT_SENSORS = {
+    "alarm_text": "set_alarm_text_text_sensor",
+    "boiler_state_text": "set_boiler_state_text_text_sensor",
+    "last_command": "set_last_command_text_sensor",
+}
+
+BUTTONS = {
+    "start_button": Command.START,
+    "stop_button": Command.STOP,
+    "reset_alarm_button": Command.RESET_ALARM,
 }
 
 
@@ -151,6 +167,9 @@ CONFIG_SCHEMA = cv.All(
                 device_class=DEVICE_CLASS_CONNECTIVITY,
                 entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
             ),
+            cv.Optional("alarm_active"): binary_sensor.binary_sensor_schema(device_class=DEVICE_CLASS_PROBLEM),
+            **{cv.Optional(name): text_sensor.text_sensor_schema() for name in STATE_TEXT_SENSORS},
+            **{cv.Optional(name): button.button_schema(CommandButton) for name in BUTTONS},
             **{cv.Optional(name): COUNTER_SCHEMA for name in COUNTERS},
             **{
                 cv.Optional(name): text_sensor.text_sensor_schema(entity_category=ENTITY_CATEGORY_DIAGNOSTIC)
@@ -205,10 +224,16 @@ async def to_code(config):
             entity = await sensor.new_sensor(config[name])
             cg.add(getattr(var, setter)(entity))
 
-    for name, setter in TEXT_SENSORS.items():
+    for name, setter in {**TEXT_SENSORS, **STATE_TEXT_SENSORS}.items():
         if name in config:
             entity = await text_sensor.new_text_sensor(config[name])
             cg.add(getattr(var, setter)(entity))
+
+    for name, command in BUTTONS.items():
+        if name in config:
+            entity = await button.new_button(config[name])
+            await cg.register_parented(entity, var)
+            cg.add(entity.set_command(command))
 
     if CONF_SIMULATED_TEMPERATURE in config:
         conf = config[CONF_SIMULATED_TEMPERATURE]

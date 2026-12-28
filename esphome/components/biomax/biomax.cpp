@@ -25,12 +25,16 @@ void SimulatedInput::write_state(bool state) {
   this->publish_state(state);
 }
 
+void CommandButton::press_action() { this->parent_->request_command(this->command_); }
+
 void Setting::control(float value) { this->parent_->push_setting(this, value); }
 
 void BioMax::set_simulated_temperature(float celsius) {
   this->io_.set_temperature(celsius);
   this->temperature_preference_.save(&celsius);
 }
+
+void BioMax::request_command(biomax_protocol::Command command) { this->io_.request_command(command, millis()); }
 
 void BioMax::push_setting(Setting *setting, float value) {
   const uint8_t parameter = setting->get_parameter();
@@ -47,6 +51,14 @@ void BioMax::push_setting(Setting *setting, float value) {
 void BioMax::setup() {
   char mac[MAC_ADDRESS_PRETTY_BUFFER_SIZE];
   this->io_.set_mac(get_mac_address_pretty_into_buffer(mac));
+
+  // In flash, not RTC memory: the limit has to survive a power cut.
+  this->start_failure_preference_ = global_preferences->make_preference<bool>(fnv1_hash("biomax_start_failure"), true);
+  if (!this->start_failure_preference_.load(&this->start_failure_reset_used_))
+    this->start_failure_reset_used_ = false;
+  this->io_.set_start_failure_reset_used(this->start_failure_reset_used_);
+  if (this->last_command_ != nullptr)
+    this->last_command_->publish_state(this->io_.command_result());
 
   float temperature = this->initial_temperature_;
   this->temperature_preference_ = global_preferences->make_preference<float>(fnv1_hash("biomax_simulated_temperature"));
@@ -89,6 +101,7 @@ void BioMax::loop() {
   }
 
   this->publish_status_(now);
+  this->publish_command_();
   this->publish_outputs_();
   this->publish_settings_();
   this->publish_diagnostics_(now);
@@ -100,6 +113,7 @@ void BioMax::publish_status_(uint32_t now) {
     for (size_t i = 0; i < biomax_protocol::STATUS_COUNT; ++i)
       if (this->sensors_[i] != nullptr)
         this->sensors_[i]->publish_state(this->io_.status()[i]);
+    this->publish_state_texts_();
     if (this->io_.status_found()) {
       this->last_status_ = now;
       this->have_status_ = true;
@@ -112,9 +126,48 @@ void BioMax::publish_status_(uint32_t now) {
     for (auto *entity : this->sensors_)
       if (entity != nullptr)
         entity->publish_state(NAN);
+    if (this->alarm_text_ != nullptr)
+      this->alarm_text_->publish_state("Unknown");
+    if (this->boiler_state_text_ != nullptr)
+      this->boiler_state_text_->publish_state("Unknown");
+    if (this->alarm_active_ != nullptr)
+      this->alarm_active_->invalidate_state();
     this->have_status_ = false;
     ESP_LOGW(TAG, "BioMax status is stale");
   }
+}
+
+void BioMax::publish_state_texts_() {
+  const float state = this->io_.status()[0];
+  const float alarm = this->io_.status()[7];
+  if (this->boiler_state_text_ != nullptr && std::isfinite(state)) {
+    const std::string text = biomax_protocol::boiler_state_text(static_cast<int>(state));
+    if (this->boiler_state_text_->state != text)
+      this->boiler_state_text_->publish_state(text);
+  }
+  if (!std::isfinite(alarm))
+    return;
+  if (this->alarm_text_ != nullptr) {
+    const std::string text = biomax_protocol::alarm_text(static_cast<int>(alarm));
+    if (this->alarm_text_->state != text)
+      this->alarm_text_->publish_state(text);
+  }
+  if (this->alarm_active_ != nullptr)
+    this->alarm_active_->publish_state(static_cast<int>(alarm) != 0);
+}
+
+void BioMax::publish_command_() {
+  if (this->io_.start_failure_reset_used() != this->start_failure_reset_used_) {
+    this->start_failure_reset_used_ = this->io_.start_failure_reset_used();
+    this->start_failure_preference_.save(&this->start_failure_reset_used_);
+    global_preferences->sync();
+  }
+  if (this->io_.command_seq() == this->command_seq_)
+    return;
+  this->command_seq_ = this->io_.command_seq();
+  ESP_LOGI(TAG, "%s", this->io_.command_result().c_str());
+  if (this->last_command_ != nullptr)
+    this->last_command_->publish_state(this->io_.command_result());
 }
 
 void BioMax::publish_outputs_() {

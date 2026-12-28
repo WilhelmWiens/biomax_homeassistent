@@ -34,6 +34,79 @@ constexpr size_t MAX_JSON_SIZE = 2048;
 //               controller's id 3 JSON; every message is JSON text terminated by 0x04, no framing.
 enum class Link : uint8_t { IO_BOX, WIFI_MODULE };
 
+// Remote commands. An unsent one expires; a sent one is never repeated.
+constexpr uint32_t COMMAND_EXPIRY_MS = 30000;
+constexpr uint32_t COMMAND_REACTION_MS = 35000;
+// The controller waits 10 s for an id 3 answer; an older one must not reach it later.
+constexpr uint32_t ANSWER_LIFETIME_MS = 10000;
+
+enum class Command : uint8_t { NONE, START, STOP, RESET_ALARM };
+
+// Boiler states (status id 0) of the controller firmware.
+enum BoilerState : int { STOPPED = 0, WAITING, AIR_CLEANING, START_UP, BURNING, PAUSING, ALARM, RECOVERY };
+
+inline const char *command_name(Command command) {
+  switch (command) {
+    case Command::START:
+      return "Start";
+    case Command::STOP:
+      return "Stop";
+    case Command::RESET_ALARM:
+      return "Reset alarm";
+    default:
+      return "None";
+  }
+}
+
+inline std::string boiler_state_text(int state) {
+  static const char *const TEXTS[] = {"Stopped", "Waiting", "Air cleaning", "Start-up",
+                                      "Burning", "Pausing", "Alarm",        "Recovery"};
+  if (state >= STOPPED && state <= RECOVERY)
+    return TEXTS[state];
+  return "Unknown state (" + std::to_string(state) + ")";
+}
+
+// Alarm codes (status id 7) of the controller firmware; nullptr for a code it is not known to use.
+inline const char *known_alarm_text(int code) {
+  switch (code) {
+    case 0:
+      return "No alarm";
+    case 1:
+      return "Overheating";
+    case 2:
+      return "Burner disconnected or pellet shaft hot";
+    case 4:
+      return "Start-up failed or no fuel";
+    case 5:
+      return "No fuel";
+    case 6:
+      return "Ash plate fault";
+    case 7:
+      return "Boiler temperature sensor missing";
+    case 8:
+      return "Boiler temperature sensor defective";
+    case 9:
+      return "Flue temperature sensor missing";
+    case 10:
+      return "Flue temperature sensor defective";
+    case 12:
+      return "Flue fan fault";
+    case 13:
+      return "Controller fuse blown";
+    case 14:
+      return "Auger calibration needed";
+    case 15:
+      return "IO box not responding";
+    default:
+      return nullptr;
+  }
+}
+
+inline std::string alarm_text(int code) {
+  const char *text = known_alarm_text(code);
+  return text != nullptr ? text : "Unknown alarm (" + std::to_string(code) + ")";
+}
+
 inline bool setting_is_float(uint8_t id) { return id >= 35 && id <= 37; }
 
 inline bool setting_is_u16(uint8_t id) {
@@ -70,6 +143,29 @@ class IoBox {
     return true;
   }
 
+  // Queue a remote command. It is checked against the next status report and sent with its answer.
+  void request_command(Command command, uint32_t now) {
+    if (command == Command::NONE)
+      return;
+    if (command != Command::STOP && command_ != Command::NONE && command_ != command) {
+      set_command_result_(command, std::string("refused, ") + command_name(command_) + " is waiting");
+      return;
+    }
+    if (command != Command::STOP && sent_ != Command::NONE) {
+      set_command_result_(command, std::string("refused, ") + command_name(sent_) + " is in progress");
+      return;
+    }
+    command_ = command;
+    command_ms_ = now;
+    set_command_result_(command, "waiting for the next stove report");
+  }
+  const std::string &command_result() const { return command_result_; }
+  uint32_t command_seq() const { return command_seq_; }
+
+  // Alarm 4 (start-up failed) can be reset once until the stove has burned again. Keep this over restarts.
+  void set_start_failure_reset_used(bool used) { start_failure_reset_used_ = used; }
+  bool start_failure_reset_used() const { return start_failure_reset_used_; }
+
   void set_link(Link link) { link_ = link; }
   Link link() const { return link_; }
 
@@ -91,8 +187,10 @@ class IoBox {
     }
   }
 
-  // Call regularly: finishes an unterminated JSON message after an idle gap (Wi-Fi module link).
+  // Call regularly: ends overdue commands and finishes an unterminated JSON message after an idle gap
+  // (Wi-Fi module link).
   void poll(uint32_t now) {
+    expire_commands_(now);
     if (link_ == Link::WIFI_MODULE && !json_rx_.empty() && static_cast<uint32_t>(now - last_byte_) > JSON_GAP_MS)
       finish_json_(now);
   }
@@ -197,7 +295,8 @@ class IoBox {
         if (write) {
           handle_json_(payload, length, now);
           reply_(id, flags, 4, nullptr, 0, "id3 ack");
-        } else if (response_.empty()) {
+        } else if (response_.empty() || static_cast<uint32_t>(now - response_ms_) > ANSWER_LIFETIME_MS) {
+          response_.clear();
           reply_(id, flags, 4, nullptr, 0, "id3 no data");
         } else {
           std::snprintf(text, sizeof(text), "id3 json answer %u bytes", static_cast<unsigned>(response_.size()));
@@ -370,6 +469,7 @@ class IoBox {
     while (length != 0 && (data[length - 1] == 0x04 || data[length - 1] == 0))
       --length;
     response_.clear();
+    response_ms_ = now;
     JsonDocument document;
     if (deserializeJson(document, data, length)) {
       last_rx_ = "id3 json invalid";
@@ -380,7 +480,15 @@ class IoBox {
     if (document["status_info"].is<JsonObject>()) {
       last_rx_ = "id3 json status_info";
       handle_status_(document["status_info"].as<JsonObject>());
-      add_cloud_answer_(now);
+      const char *run_mode = next_run_mode_(now);
+      if (run_mode != nullptr) {
+        // Alone in its answer: settings, the report request and the interval wait for the next one.
+        const std::string answer =
+            std::string(R"({"response":"OK","cfg_data":false,"service":{"run_mode":")") + run_mode + R"("}})";
+        add_response_(answer.c_str());
+      } else {
+        add_cloud_answer_(now);
+      }
     } else if (document["cfg_data_1"].is<JsonObject>()) {
       last_rx_ = "id3 json cfg_data_1";
       handle_report_(document["cfg_data_1"].as<JsonObject>());
@@ -412,6 +520,89 @@ class IoBox {
       last_rx_ = "id3 json unknown";
       add_response_(RESULT_OK);
     }
+  }
+
+  void set_command_result_(Command command, const std::string &result) {
+    command_result_ = std::string(command_name(command)) + ": " + result;
+    ++command_seq_;
+  }
+
+  void expire_commands_(uint32_t now) {
+    if (sent_ != Command::NONE && static_cast<uint32_t>(now - sent_ms_) > COMMAND_REACTION_MS) {
+      const Command command = sent_;
+      sent_ = Command::NONE;
+      if (command_ == Command::NONE)
+        set_command_result_(command, "no reaction from the stove");
+    }
+    if (command_ != Command::NONE && static_cast<uint32_t>(now - command_ms_) > COMMAND_EXPIRY_MS) {
+      set_command_result_(command_, "expired, not sent");
+      command_ = Command::NONE;
+    }
+  }
+
+  // Why a command must not be sent in this state, or nullptr if it may.
+  const char *refusal_(Command command, int state, int alarm) const {
+    if (command == Command::RESET_ALARM) {
+      if (alarm == 0 || state != ALARM)
+        return "no alarm";
+      if (alarm == 1 || alarm == 2)
+        return "reset this alarm at the stove";
+      if (known_alarm_text(alarm) == nullptr)
+        return "unknown alarm, reset it at the stove";
+      if (alarm == 4 && start_failure_reset_used_)
+        return "start-up failed again, check the burner at the stove";
+      return nullptr;
+    }
+    // During an alarm the controller takes both start and stop as "clear the alarm".
+    if (alarm != 0 || state == ALARM)
+      return "alarm active";
+    if (command == Command::START && state != STOPPED)
+      return "not stopped";
+    if (command == Command::STOP && state == STOPPED)
+      return "already stopped";
+    if (state < STOPPED || state > RECOVERY)
+      return "unknown boiler state";
+    return nullptr;
+  }
+
+  // Called with every status report: follows up the sent command and returns the run_mode to send, if any.
+  const char *next_run_mode_(uint32_t now) {
+    expire_commands_(now);
+    if (!std::isfinite(status_[0]) || !std::isfinite(status_[7]))
+      return nullptr;
+    const int state = static_cast<int>(status_[0]);
+    const int alarm = static_cast<int>(status_[7]);
+    if (state == BURNING)
+      start_failure_reset_used_ = false;
+
+    if ((sent_ == Command::START && state != STOPPED && state != ALARM) ||
+        (sent_ == Command::STOP && state == STOPPED) || (sent_ == Command::RESET_ALARM && alarm == 0)) {
+      set_command_result_(sent_, "confirmed");
+      sent_ = Command::NONE;
+    } else if (sent_ == Command::START && state == ALARM) {
+      set_command_result_(sent_, "the stove went into alarm");
+      sent_ = Command::NONE;
+    }
+
+    if (command_ == Command::NONE)
+      return nullptr;
+    // The controller ignores a stop while it is still stopped: hold it until the start has taken effect.
+    if (command_ == Command::STOP && sent_ == Command::START && state == STOPPED)
+      return nullptr;
+    const Command command = command_;
+    command_ = Command::NONE;
+    const char *refusal = refusal_(command, state, alarm);
+    if (refusal != nullptr) {
+      set_command_result_(command, std::string("refused, ") + refusal);
+      return nullptr;
+    }
+    if (command == Command::RESET_ALARM && alarm == 4)
+      start_failure_reset_used_ = true;
+    sent_ = command;
+    sent_ms_ = now;
+    set_command_result_(command, "sent");
+    // "stop" also resets an alarm. Unlike "start" it cannot light the stove if the alarm is already gone.
+    return command == Command::START ? "start" : "stop";
   }
 
   void handle_status_(JsonObject status) {
@@ -485,7 +676,16 @@ class IoBox {
   uint32_t report_request_ms_{0};
   uint32_t settings_failed_{0};
 
+  Command command_{Command::NONE};  // waiting for a status report
+  uint32_t command_ms_{0};
+  Command sent_{Command::NONE};  // waiting for the stove's reaction
+  uint32_t sent_ms_{0};
+  std::string command_result_{"None"};
+  uint32_t command_seq_{0};
+  bool start_failure_reset_used_{false};
+
   std::string response_;
+  uint32_t response_ms_{0};
   std::vector<uint8_t> tx_;
 
   uint32_t rx_frames_{0};

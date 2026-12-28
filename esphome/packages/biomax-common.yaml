@@ -107,6 +107,27 @@ biomax:
     unit_of_measurement: rpm
     disabled_by_default: true
 
+  alarm_text:
+    name: Alarm
+  alarm_active:
+    name: Alarm active
+  boiler_state_text:
+    name: Boiler state
+
+  # Remote control. Start lights a real fire, so it has to be enabled in Home Assistant first.
+  start_button:
+    name: Start
+    icon: mdi:fire
+    disabled_by_default: true
+  stop_button:
+    name: Stop
+    icon: mdi:stop
+  reset_alarm_button:
+    name: Reset alarm
+    icon: mdi:alarm-light-off
+  last_command:
+    name: Last command
+
   # Diagnostics
   controller_online:
     name: Controller online

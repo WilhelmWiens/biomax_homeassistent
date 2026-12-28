@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "esphome/components/binary_sensor/binary_sensor.h"
+#include "esphome/components/button/button.h"
 #include "esphome/components/number/number.h"
 #include "esphome/components/sensor/sensor.h"
 #include "esphome/components/switch/switch.h"
@@ -25,6 +26,15 @@ class SimulatedTemperature : public number::Number, public Parented<BioMax> {
 class SimulatedInput : public switch_::Switch, public Parented<BioMax> {
  protected:
   void write_state(bool state) override;
+};
+
+class CommandButton : public button::Button, public Parented<BioMax> {
+ public:
+  void set_command(biomax_protocol::Command command) { command_ = command; }
+
+ protected:
+  void press_action() override;
+  biomax_protocol::Command command_{biomax_protocol::Command::NONE};
 };
 
 class Setting : public number::Number, public Parented<BioMax> {
@@ -77,6 +87,10 @@ class BioMax : public Component, public uart::UARTDevice {
   void set_rx_bytes_sensor(sensor::Sensor *sensor) { rx_bytes_ = sensor; }
   void set_tx_bytes_sensor(sensor::Sensor *sensor) { tx_bytes_ = sensor; }
   void set_last_request_text_sensor(text_sensor::TextSensor *sensor) { last_request_ = sensor; }
+  void set_alarm_active_binary_sensor(binary_sensor::BinarySensor *sensor) { alarm_active_ = sensor; }
+  void set_alarm_text_text_sensor(text_sensor::TextSensor *sensor) { alarm_text_ = sensor; }
+  void set_boiler_state_text_text_sensor(text_sensor::TextSensor *sensor) { boiler_state_text_ = sensor; }
+  void set_last_command_text_sensor(text_sensor::TextSensor *sensor) { last_command_ = sensor; }
   void set_last_reply_text_sensor(text_sensor::TextSensor *sensor) { last_reply_ = sensor; }
 
   void set_simulated_temperature_number(SimulatedTemperature *number, float initial) {
@@ -93,9 +107,12 @@ class BioMax : public Component, public uart::UARTDevice {
   }
   void set_simulated_input(bool closed) { io_.set_input_closed(closed); }
   void push_setting(Setting *setting, float value);
+  void request_command(biomax_protocol::Command command);
 
  protected:
   void publish_status_(uint32_t now);
+  void publish_state_texts_();
+  void publish_command_();
   void publish_outputs_();
   void publish_settings_();
   void publish_diagnostics_(uint32_t now);
@@ -114,15 +131,22 @@ class BioMax : public Component, public uart::UARTDevice {
   sensor::Sensor *tx_bytes_{nullptr};
   text_sensor::TextSensor *last_request_{nullptr};
   text_sensor::TextSensor *last_reply_{nullptr};
+  binary_sensor::BinarySensor *alarm_active_{nullptr};
+  text_sensor::TextSensor *alarm_text_{nullptr};
+  text_sensor::TextSensor *boiler_state_text_{nullptr};
+  text_sensor::TextSensor *last_command_{nullptr};
   SimulatedTemperature *simulated_temperature_{nullptr};
   SimulatedInput *simulated_input_{nullptr};
   std::vector<Setting *> settings_;
 
   ESPPreferenceObject temperature_preference_;
   float initial_temperature_{20.0f};
+  ESPPreferenceObject start_failure_preference_;
+  bool start_failure_reset_used_{false};
 
   uint32_t status_seq_{0};
   uint32_t outputs_seq_{0};
+  uint32_t command_seq_{0};
   uint32_t cfg_seq_{0};
   uint32_t settings_failed_{0};
   uint32_t last_status_{0};

@@ -399,7 +399,161 @@ static void test_wifi_module_link() {
   assert(box.rx_errors() == 1);
 }
 
+static std::string status(int state, int alarm = 0) {
+  return R"({"status_info":{"000":)" + std::to_string(state) + R"(,"007":)" + std::to_string(alarm) + "}}";
+}
+
+// The run_mode in the answer to a status report, or "" if there is none.
+static std::string report(IoBox &box, int state, int alarm = 0) {
+  now_ms += 10000;
+  const std::string a = exchange(box, status(state, alarm));
+  assert(count_of(a, '\x04') == 1);
+  for (const char *mode : {"start", "stop"})
+    if (a == std::string(R"({"response":"OK","cfg_data":false,"service":{"run_mode":")") + mode + R"("}})" + '\x04')
+      return mode;
+  assert(a.find("run_mode") == std::string::npos);
+  return "";
+}
+
+static void test_command_states() {
+  // Every state and alarm code: only the allowed combinations send something, and only once.
+  for (int state = 0; state <= 8; ++state) {
+    for (int alarm = 0; alarm <= 16; ++alarm) {
+      for (Command command : {Command::START, Command::STOP, Command::RESET_ALARM}) {
+        IoBox box;
+        assert(report(box, state, alarm).empty());
+        box.request_command(command, now_ms);
+        std::string expected;
+        if (command == Command::START && state == 0 && alarm == 0)
+          expected = "start";
+        if (command == Command::STOP && state != 0 && state != 6 && state != 8 && alarm == 0)
+          expected = "stop";
+        if (command == Command::RESET_ALARM && state == 6 && (alarm >= 4 && alarm <= 15 && alarm != 11))
+          expected = "stop";
+        assert(report(box, state, alarm) == expected);
+        const bool refused = box.command_result().find("refused") != std::string::npos;
+        assert(refused == expected.empty());
+        assert(report(box, state, alarm).empty());
+      }
+    }
+  }
+}
+
+static void test_command_result() {
+  IoBox box;
+  assert(box.command_result() == "None");
+  box.request_command(Command::START, now_ms);
+  assert(report(box, 0) == "start" && box.command_result() == "Start: sent");
+  box.request_command(Command::START, now_ms);  // a second press must not toggle the stove off again
+  assert(box.command_result() == "Start: refused, Start is in progress");
+  assert(report(box, 0).empty());
+  assert(report(box, 2).empty() && box.command_result() == "Start: confirmed");
+  box.request_command(Command::STOP, now_ms);
+  assert(report(box, 4) == "stop");
+  assert(report(box, 0).empty() && box.command_result() == "Stop: confirmed");
+
+  // No reaction: reported, never repeated.
+  box.request_command(Command::START, now_ms);
+  assert(report(box, 0) == "start");
+  for (int i = 0; i < 5; ++i)
+    assert(report(box, 0).empty());
+  assert(box.command_result() == "Start: no reaction from the stove");
+
+  box.request_command(Command::RESET_ALARM, now_ms);
+  assert(report(box, 6, 6) == "stop");
+  assert(report(box, 0).empty() && box.command_result() == "Reset alarm: confirmed");
+}
+
+static void test_command_queue() {
+  // A command that finds no status report expires, on both sides of a reconnect.
+  IoBox box;
+  box.request_command(Command::START, now_ms);
+  now_ms += COMMAND_EXPIRY_MS + 1;
+  assert(exchange(box, status(0)).find("run_mode") == std::string::npos);
+  assert(box.command_result() == "Start: expired, not sent");
+  box.request_command(Command::START, now_ms);
+  box.poll(now_ms + COMMAND_EXPIRY_MS);
+  assert(box.command_result() == "Start: waiting for the next stove report");
+  now_ms += COMMAND_EXPIRY_MS + 1;
+  box.poll(now_ms);
+  assert(box.command_result() == "Start: expired, not sent" && report(box, 0).empty());
+
+  // Stop replaces a waiting start; a start does not replace a waiting stop.
+  box.request_command(Command::START, now_ms);
+  box.request_command(Command::STOP, now_ms);
+  assert(report(box, 4) == "stop");
+  assert(report(box, 0).empty());
+  box.request_command(Command::STOP, now_ms);
+  box.request_command(Command::START, now_ms);
+  assert(box.command_result() == "Start: refused, Stop is waiting");
+  assert(report(box, 4) == "stop");
+  assert(report(box, 0).empty());
+
+  // Stop right after a start waits until the stove has left "stopped".
+  box.request_command(Command::START, now_ms);
+  assert(report(box, 0) == "start");
+  box.request_command(Command::STOP, now_ms);
+  assert(report(box, 0).empty() && report(box, 2) == "stop");
+  assert(report(box, 0).empty());
+
+  // Reports without state or alarm send nothing; other messages never carry a command.
+  box.request_command(Command::START, now_ms);
+  assert(exchange(box, R"({"status_info":{"000":0}})").find("run_mode") == std::string::npos);
+  assert(exchange(box, R"({"cfg_req":"now"})").find("run_mode") == std::string::npos);
+  assert(report(box, 0) == "start");
+
+  // An answer the controller did not fetch in time is dropped.
+  IoBox late;
+  late.request_command(Command::START, now_ms);
+  feed(late, json_write(status(0)));
+  take_replies(late);
+  now_ms += ANSWER_LIFETIME_MS + 1;
+  feed(late, request(3, 0x00, 4));
+  assert(one_reply(late).payload.empty());
+}
+
+static void test_start_failure_reset() {
+  IoBox box;
+  box.request_command(Command::RESET_ALARM, now_ms);
+  assert(report(box, 6, 4) == "stop" && box.start_failure_reset_used());
+  assert(report(box, 0).empty());
+  box.request_command(Command::RESET_ALARM, now_ms);
+  assert(report(box, 6, 4).empty());
+  assert(box.command_result().find("check the burner") != std::string::npos);
+  box.request_command(Command::RESET_ALARM, now_ms);  // other alarms are not affected
+  assert(report(box, 6, 6) == "stop");
+  assert(report(box, 3).empty() && box.start_failure_reset_used());
+  assert(report(box, 4).empty() && !box.start_failure_reset_used());
+  IoBox restarted;
+  restarted.set_start_failure_reset_used(true);
+  restarted.request_command(Command::RESET_ALARM, now_ms);
+  assert(report(restarted, 6, 4).empty());
+}
+
+static void test_command_keeps_settings() {
+  IoBox box;
+  box.set_status_interval(10);
+  box.push_setting(0, 70);
+  box.request_command(Command::STOP, now_ms);
+  assert(report(box, 4) == "stop");
+  const std::string a = exchange(box, status(0));
+  assert(a.find(R"("000":70)") != std::string::npos && a.find(R"("interval":10)") != std::string::npos);
+}
+
+static void test_texts() {
+  assert(alarm_text(0) == "No alarm" && alarm_text(13) == "Controller fuse blown");
+  assert(alarm_text(3) == "Unknown alarm (3)");
+  assert(boiler_state_text(0) == "Stopped" && boiler_state_text(7) == "Recovery");
+  assert(boiler_state_text(8) == "Unknown state (8)");
+}
+
 int main() {
+  test_command_states();
+  test_command_result();
+  test_command_queue();
+  test_start_failure_reset();
+  test_command_keeps_settings();
+  test_texts();
   test_wifi_module_link();
   test_polls();
   test_outputs();

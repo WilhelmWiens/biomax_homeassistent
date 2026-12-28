@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.3.0 – unreleased
+
+- New: "Alarm", "Alarm active" and "Boiler state" show the alarm and the state as readable text.
+- New: "Start", "Stop" and "Reset alarm" buttons and a "Last command" status. Start is disabled by
+  default. Overheating and burner/pellet shaft alarms cannot be reset remotely, a failed start-up
+  only once until the stove has burned again. See "Remote control" in the README.
+
 ## v1.2.1 – 2026-12-28
 
 - Fix: the stove showed a Wi-Fi signal strength of -1000. The controller asks for it every 30 s and
