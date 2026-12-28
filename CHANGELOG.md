@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.4.0 – unreleased
+## v1.4.0 – 2026-12-28
 
 - New: "Controller software version" (diagnostic), for example 1.40.1.
 

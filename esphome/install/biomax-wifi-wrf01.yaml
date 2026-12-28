@@ -9,13 +9,13 @@ esphome:
 packages:
   biomax:
     url: https://github.com/WilhelmWiens/biomax_homeassistent
-    ref: v1.3.1
+    ref: v1.4.0
     files:
       - esphome/packages/board-wrf01.yaml
       - esphome/packages/biomax-common.yaml
 
 external_components:
-  - source: github://WilhelmWiens/biomax_homeassistent@v1.3.1
+  - source: github://WilhelmWiens/biomax_homeassistent@v1.4.0
     components: [biomax]
 
 biomax:
