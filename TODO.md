@@ -28,7 +28,7 @@ Wi-Fi and connects to Home Assistant. Still to check with a stove controller on 
 - [ ] Home Assistant stopped for more than 15 minutes: the module does not reboot.
 - [ ] Wi-Fi switched off at the router: "BioMax Setup" opens, takes another Wi-Fi, and the module reconnects.
 - [ ] The controller's Wi-Fi screen shows connected; note whether the real IP appears.
-- [ ] The controller shows a real Wi-Fi signal strength (about -30 to -90) instead of -1000 (fixed after v1.2.0).
+- [x] The controller shows a real Wi-Fi signal strength (about -30 to -90) instead of -1000 (fixed after v1.2.0).
 
 Then drop "beta".
 
@@ -36,6 +36,6 @@ Then drop "beta".
 
 Stand at the stove for these tests.
 
-- [ ] Stop while burning: the stove stops, "Last command" shows confirmed.
-- [ ] Start when stopped (enable the button first): the stove starts, "Last command" shows confirmed.
+- [x] Stop while burning: the stove stops, "Last command" shows confirmed.
+- [x] Start when stopped (enable the button first): the stove starts, "Last command" shows confirmed.
 - [ ] Reset alarm at the next real alarm (do not provoke one): the alarm clears, the stove stays stopped.

@@ -114,7 +114,7 @@ The device keeps answering the controller while Wi-Fi or Home Assistant is away;
 ## BioMax Wi-Fi Module build (beta)
 
 **Status:** runs on a real IO box (2 MB WRF01-M24A) with a stove controller: stove data and
-reading and changing settings work. Restart and Wi-Fi failure tests are still open, see
+reading and changing settings, start and stop work. Restart and Wi-Fi failure tests are still open, see
 [TODO.md](TODO.md). Feedback welcome.
 
 The IO box carries a DeviceDrive **WRF01-M24A** Wi-Fi module, an ESP-WROOM-02 (ESP8266) with
@@ -223,7 +223,8 @@ module loses power, Home Assistant shows the device as unavailable instead of an
 
 ## Remote control
 
-**Not yet tested on a real stove.** The commands were worked out from the controller firmware (1.41).
+Start and Stop are tested on a real stove with the Wi-Fi Module build. **Reset alarm is not tested
+yet.** The commands were worked out from the controller firmware (1.41).
 **Start lights a real fire without anyone at the stove:** enable that button only if you accept that.
 
 - **Start** works only when the stove is stopped and has no alarm. With external start/stop enabled

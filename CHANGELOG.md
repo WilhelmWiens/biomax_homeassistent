@@ -1,11 +1,13 @@
 # Changelog
 
-## v1.3.0 – unreleased
+## v1.3.0 – 2026-12-28
 
 - New: "Alarm", "Alarm active" and "Boiler state" show the alarm and the state as readable text.
 - New: "Start", "Stop" and "Reset alarm" buttons and a "Last command" status. Start is disabled by
   default. Overheating and burner/pellet shaft alarms cannot be reset remotely, a failed start-up
   only once until the stove has burned again. See "Remote control" in the README.
+- Start, Stop and the signal strength (v1.2.1) are tested on a real stove with the Wi-Fi Module
+  build. Reset alarm is not tested yet, and the ESP32 builds are only compiled and host-tested.
 
 ## v1.2.1 – 2026-12-28
 
