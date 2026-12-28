@@ -232,9 +232,16 @@ static void test_devicedrive() {
   box.set_ip("192.168.1.23");
   a = exchange(box, R"({"devicedrive":{"command":"status"}})");
   assert(a.find(R"("connection_ip":"192.168.1.23")") != std::string::npos);
-  a = exchange(box, R"({"devicedrive":{"command":"setup", "silent_connect":"0"}})");
+  a = exchange(box, R"({"devicedrive":{"command":"setup", "visibility":"0", "ssl_enabled":"1"}})");
   assert(count_of(a, '\x04') == 2 && a.find(R"("connection_ip":"192.168.1.23")") > a.find('\x04'));
   assert(a.find("192.168.1.23") != std::string::npos);
+
+  // silent_connect asks for the signal strength; the controller checks this exact structure.
+  box.set_mac("AA:BB:CC:DD:EE:FF");
+  box.set_rssi(-61);
+  a = exchange(box, R"({"devicedrive":{"command":"setup", "silent_connect":"0"}})");
+  assert(a == std::string(R"({"devicedrive":{"result":"OK"}})") + '\x04' +
+                  R"({"configuration":{"mac":"AA:BB:CC:DD:EE:FF"},"device_state":{"rssi":"-61"}})" + '\x04');
 
   a = exchange(box, R"({"devicedrive":{"command":"introspect", "interfaces":["com.danotek.dtx9006","","",""]}})");
   assert(a == std::string(R"({"devicedrive":{"result":"OK"}})") + '\x04');
@@ -362,7 +369,7 @@ static void test_wifi_module_link() {
   messages = take_messages(box);
   assert(messages.size() == 2);
   assert(messages[0] == R"({"devicedrive":{"result":"OK"}})");
-  assert(messages[1].find("GOT_IP") != std::string::npos);
+  assert(messages[1].find(R"("device_state":{"rssi":"-127"})") != std::string::npos);
 
   // status_info is parsed and answered with a cloud ack that asks for the settings and sets the interval.
   feed_text(box, std::string(R"({"status_info":{"000":4,"001":63.5,"007":0}})") + '\x04');

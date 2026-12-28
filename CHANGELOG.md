@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.1 – unreleased
+
+- Fix: the stove showed a Wi-Fi signal strength of -1000. The controller asks for it every 30 s and
+  now gets the real value (dBm).
+- Wi-Fi Module build: tested with a stove controller: stove data, reading and changing settings.
+
 ## v1.2.0 – 2026-12-28
 
 - **Before updating: add `biomax_ap_password` (8 characters or more) to your ESPHome secrets.** The

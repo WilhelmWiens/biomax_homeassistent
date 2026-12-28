@@ -113,8 +113,9 @@ The device keeps answering the controller while Wi-Fi or Home Assistant is away;
 
 ## BioMax Wi-Fi Module build (beta)
 
-**Status:** flashed on a real IO box (2 MB WRF01-M24A): boots, joins Wi-Fi and connects to Home
-Assistant. Not yet tested with a stove controller sending data. Feedback welcome.
+**Status:** runs on a real IO box (2 MB WRF01-M24A) with a stove controller: stove data and
+reading and changing settings work. Restart and Wi-Fi failure tests are still open, see
+[TODO.md](TODO.md). Feedback welcome.
 
 The IO box carries a DeviceDrive **WRF01-M24A** Wi-Fi module, an ESP-WROOM-02 (ESP8266) with
 DeviceDrive firmware. `esphome/biomax-wifi-wrf01.yaml` replaces that firmware with ESPHome. The IO box
@@ -261,7 +262,8 @@ ESPHome) and `biomax.h/.cpp` (UART, entities, publishing).
 |---|---|
 | `devicedrive` `status` | link status `GOT_IP` (1) |
 | `setup` with network settings, `visibility:-1`, `introspect` | `{"devicedrive":{"result":"OK"}}` (1) |
-| `setup` with `visibility:0` or `silent_connect` | result OK, then link status (2) |
+| `setup` with `visibility:0` | result OK, then link status (2) |
+| `setup` with `silent_connect` (every 30 s) | result OK, then `{"configuration":{"mac":"..."},"device_state":{"rssi":"-61"}}` (2); the controller shows this signal strength, or -1000 without it |
 | `status_info`, `cfg_data_1` report, `cfg_req`, `ConnectCode` | `{"response":"OK","cfg_data":false}` (1) |
 
   The answer to `status_info` must contain `cfg_data`, `cfg_data_1`, `cfg_chg` or `service`;

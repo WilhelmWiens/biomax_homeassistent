@@ -3,6 +3,9 @@
 #include <cmath>
 
 #include "esphome/components/network/util.h"
+#ifdef USE_WIFI
+#include "esphome/components/wifi/wifi_component.h"
+#endif
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 
@@ -42,6 +45,9 @@ void BioMax::push_setting(Setting *setting, float value) {
 }
 
 void BioMax::setup() {
+  char mac[MAC_ADDRESS_PRETTY_BUFFER_SIZE];
+  this->io_.set_mac(get_mac_address_pretty_into_buffer(mac));
+
   float temperature = this->initial_temperature_;
   this->temperature_preference_ = global_preferences->make_preference<float>(fnv1_hash("biomax_simulated_temperature"));
   if (!this->temperature_preference_.load(&temperature))
@@ -138,7 +144,11 @@ void BioMax::publish_settings_() {
       this->report_sensors_[i]->publish_state(this->io_.cfg_value(38 + i));
 }
 
-void BioMax::update_ip_() {
+void BioMax::update_network_() {
+#ifdef USE_WIFI
+  if (wifi::global_wifi_component != nullptr)
+    this->io_.set_rssi(wifi::global_wifi_component->wifi_rssi());
+#endif
 #ifdef USE_NETWORK
   // Not connected includes "only the fallback access point is up": keep the last station address.
   if (!network::is_connected())
@@ -164,7 +174,7 @@ void BioMax::publish_diagnostics_(uint32_t now) {
   if (static_cast<uint32_t>(now - this->last_diagnostics_) < DIAGNOSTICS_INTERVAL_MS)
     return;
   this->last_diagnostics_ = now;
-  this->update_ip_();
+  this->update_network_();
   if (this->rx_frames_ != nullptr)
     this->rx_frames_->publish_state(this->io_.rx_frames());
   if (this->tx_frames_ != nullptr)

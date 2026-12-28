@@ -50,6 +50,9 @@ class IoBox {
   void set_status_interval(uint32_t seconds) { status_interval_s_ = seconds; }
   // Station IP address reported to the controller in the link status.
   void set_ip(const std::string &ip) { ip_ = ip; }
+  // MAC address and signal strength (dBm) reported to the controller, which shows the signal.
+  void set_mac(const std::string &mac) { mac_ = mac; }
+  void set_rssi(int rssi) { rssi_ = rssi; }
   float temperature() const { return temperature_; }
   bool input_closed() const { return input_closed_; }
 
@@ -309,6 +312,14 @@ class IoBox {
     add_response_(status.c_str());
   }
 
+  // The controller asks for the signal strength every 30 s with silent_connect. It checks the order of
+  // the keys and needs the value as a string; until it gets one it shows -1000.
+  void add_signal_() {
+    const std::string state = R"({"configuration":{"mac":")" + mac_ + R"("},"device_state":{"rssi":")" +
+                              std::to_string(rssi_) + R"("}})";
+    add_response_(state.c_str());
+  }
+
   // Answer to a controller report: a cloud acknowledgement, optionally carrying settings.
   void add_cloud_answer_(uint32_t now) {
     std::string settings;
@@ -388,8 +399,10 @@ class IoBox {
         want_report_ = true;
         want_interval_ = true;
         add_link_up_();
-      } else if (command == "setup" && (!drive["silent_connect"].isNull() ||
-                                        std::string(drive["visibility"] | "") == "0")) {
+      } else if (command == "setup" && !drive["silent_connect"].isNull()) {
+        add_response_(RESULT_OK);
+        add_signal_();
+      } else if (command == "setup" && std::string(drive["visibility"] | "") == "0") {
         add_response_(RESULT_OK);
         add_link_up_();
       } else {
@@ -447,6 +460,8 @@ class IoBox {
   bool seen_frame_{false};
 
   std::string ip_{"0.0.0.0"};
+  std::string mac_{"00:00:00:00:00:00"};
+  int rssi_{-127};
   float temperature_{20.0f};
   bool input_closed_{false};
 
