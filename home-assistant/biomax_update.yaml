@@ -1,0 +1,32 @@
+# Home Assistant package: shows an update when a newer BioMax release is on GitHub.
+# It only notifies. Installing is done in ESPHome, because the firmware contains your own secrets.
+# Installation: see "Update notification" in the README.
+rest:
+  - resource: https://api.github.com/repos/WilhelmWiens/biomax_homeassistent/releases/latest
+    scan_interval: 21600 # 6 hours
+    timeout: 30
+    sensor:
+      - name: BioMax latest release
+        unique_id: biomax_latest_release
+        icon: mdi:github
+        value_template: "{{ value_json.tag_name | regex_replace('^v', '') }}"
+
+template:
+  - update:
+      - name: BioMax firmware
+        unique_id: biomax_firmware_update
+        title: BioMax for Home Assistant
+        device_class: firmware
+        # The "Firmware version" entity of the BioMax device, whatever the device is called.
+        installed_version: >-
+          {{ states.sensor
+             | selectattr('entity_id', 'search', 'biomax.*_firmware_version$')
+             | map(attribute='state')
+             | select('match', '[0-9]+[.][0-9]+')
+             | first | default(none) }}
+        latest_version: >-
+          {% set latest = states('sensor.biomax_latest_release') %}
+          {{ latest if latest is match('[0-9]+[.][0-9]+') else none }}
+        release_url: https://github.com/WilhelmWiens/biomax_homeassistent/releases/latest
+        release_summary: >-
+          Open ESPHome and click Install for the BioMax device. Read the release notes first.

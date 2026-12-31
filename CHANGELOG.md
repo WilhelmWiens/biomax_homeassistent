@@ -4,6 +4,12 @@
 
 - New: a dashboard card that draws the fan curve while you change it. See "Fan curve card" in the
   README. Tested in a browser with simulated values, not yet in Home Assistant with a stove.
+- New: Home Assistant can show an update when a newer release is on GitHub. See "Update notification"
+  in the README. It works from this version on, because it needs the next item.
+- New: "Firmware version" (diagnostic), the version of this project running on the device.
+- Changed: the install files follow the latest release, so an update only needs **Install** in ESPHome.
+  For an existing device, change `ref: v...` and `@v...` in its YAML to `main` and add
+  `refresh: always` to both (see the README).
 
 ## v1.4.1 – 2026-12-28
 

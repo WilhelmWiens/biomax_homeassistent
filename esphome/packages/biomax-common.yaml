@@ -1,5 +1,11 @@
 # Shared by every BioMax build: network, Home Assistant API, stove data, settings and diagnostics.
 # Combine it with a board package and a variant package (biomax-iobox.yaml).
+
+# The release this firmware is built from. Raise it with every release: Home Assistant compares it
+# with the newest release on GitHub (home-assistant/biomax_update.yaml).
+substitutions:
+  biomax_version: "1.5.0"
+
 esphome:
   min_version: 2026.11.1
 
@@ -26,6 +32,14 @@ ota:
 
 logger:
   level: INFO
+
+text_sensor:
+  - platform: template
+    name: Firmware version
+    icon: mdi:tag
+    entity_category: diagnostic
+    update_interval: 60s
+    lambda: return std::string("${biomax_version}");
 
 biomax:
   uart_id: biomax_uart

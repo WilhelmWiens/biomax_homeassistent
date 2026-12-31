@@ -76,7 +76,7 @@ are qualified. Do not bypass the boiler's safety thermostat, thermal fuse or pro
 ### 3. Deploy the firmware
 
 **A. From Home Assistant (recommended).** Nothing to copy; ESPHome downloads the component from
-this repository at the release tag and compiles it.
+this repository (the latest release) and compiles it.
 
 1. Open the ESPHome add-on (or dashboard) and create a new device, then choose to edit its YAML.
 2. Replace the YAML with the contents of
@@ -87,7 +87,11 @@ this repository at the release tag and compiles it.
    [`esphome/secrets.example.yaml`](esphome/secrets.example.yaml)).
 4. Install. The first install has to go over USB.
 
-To update to a newer release, change the version in both `ref:` and `@v...` and install again.
+To update, click **Install** again: ESPHome always takes the latest release. If your YAML still has a
+fixed version (`ref: v1.4.1`, `@v1.4.1`), change both to `main` and add `refresh: always` to both, as in
+the install file. To stay on one version, use its tag in both places instead of `main`. Read the
+[changelog](CHANGELOG.md) before updating.
+Home Assistant can tell you when there is one, see [Update notification](#update-notification).
 
 **B. Manual copy** (for heavy customization or other boards). Copy `esphome/biomax-iobox-c3.yaml`
 (or `biomax-iobox-c6.yaml`), `esphome/packages/` and `esphome/components/` into your ESPHome config
@@ -101,6 +105,28 @@ the files with `scp` and deletes nothing there.
 ### 4. Add to Home Assistant
 
 The device appears in **Settings → Devices & Services → ESPHome**.
+
+### Update notification
+
+Home Assistant can check GitHub every 6 hours and show **BioMax firmware** under
+**Settings → Updates** when a newer release is out. It needs firmware v1.5.0 or later on the device.
+
+1. Copy [`home-assistant/biomax_update.yaml`](home-assistant/biomax_update.yaml) to
+   `/config/packages/` (create the folder if needed).
+2. Add this to `/config/configuration.yaml`; if there is already a `homeassistant:` section, add only
+   the `packages:` line to it:
+
+   ```yaml
+   homeassistant:
+     packages: !include_dir_named packages
+   ```
+
+3. Restart Home Assistant.
+
+There is no Install button: the firmware contains your Wi-Fi password and keys, so ESPHome has to
+build it. Click **Install** for the device in ESPHome; the notice disappears when the device is back.
+Keep the entity ID of the "Firmware version" sensor as it is (`sensor.*biomax*_firmware_version`), or
+change `installed_version` in the file to match.
 
 ### Wi-Fi name or password changed
 
@@ -168,8 +194,7 @@ Measured on the original firmware with a logic analyzer:
 3. **Add to Home Assistant.** Power the IO box normally. The device appears under
    **Settings → Devices & services** as discovered "BioMax Wi-Fi Module"; add it and enter the
    `biomax_api_key` when asked.
-4. **Updates** go over Wi-Fi: change the version in `ref:` and `@v...` and click **Install** in
-   the ESPHome add-on.
+4. **Updates** go over Wi-Fi: click **Install** in the ESPHome add-on; it takes the latest release.
 
 To go back, write your backup with `esptool.py write_flash 0x0 wrf01-backup.bin`.
 
@@ -193,7 +218,7 @@ To go back, write your backup with `esptool.py write_flash 0x0 wrf01-backup.bin`
 | Simulated hot-water temperature | Temperature the controller reads from the IO box sensor input (survives reboot). Enable "IO box hot-water temperature" to see it come back through the controller |
 | Simulated external input | On = the external start/stop contact is closed |
 | All 38 controller settings | Numbers you can read and change (see Settings) |
-| Controller online, Packets received from BioMax, Packets sent to BioMax, Invalid packets received, Last request from BioMax, Last reply to BioMax, Controller software version | Diagnostics |
+| Controller online, Packets received from BioMax, Packets sent to BioMax, Invalid packets received, Last request from BioMax, Last reply to BioMax, Controller software version, Firmware version (of this device) | Diagnostics |
 
 Stove data is refreshed every 10 seconds (`status_interval` in `esphome/packages/biomax-common.yaml`,
 1 s to 5 min). The controller itself reports only every 5 minutes, so right after the ESP starts
@@ -442,7 +467,7 @@ the counters stay at 0 until the controller is connected and has the Wi-Fi optio
 
 **Build fails:** make sure `secrets.yaml` has `wifi_ssid`, `wifi_password`, `biomax_ap_password`
 and `biomax_api_key`. With the Home Assistant install, the ESPHome machine needs internet access
-to GitHub and the `ref:` must name an existing release. With the manual copy, `biomax-iobox-*.yaml`,
+to GitHub and the `ref:` must be `main` or an existing release tag. With the manual copy, `biomax-iobox-*.yaml`,
 `packages/` and `components/` must all be in the ESPHome config folder.
 
 ## Development
@@ -463,11 +488,13 @@ after any ESPHome build.
 - `esphome/packages/biomax-iobox.yaml`: IO Box entities (relay, triac, simulated inputs); not used by the Wi-Fi Module build.
 - `esphome/packages/board-*.yaml`: board and UART pins.
 - `esphome/biomax-iobox-*.yaml`, `esphome/biomax-wifi-wrf01.yaml`: local configs built from these files.
-- `esphome/install/`: configs that pull the files from GitHub at a release tag.
+- `esphome/install/`: configs that pull the latest release (`main`) from GitHub.
 
 ### Releasing
 
-1. Change the version in `ref:` and `@v...` in every `esphome/install/*.yaml` and add an entry to `CHANGELOG.md`.
+GitHub `main` is what users install, so push it there only as part of a release.
+
+1. Set `biomax_version` in `esphome/packages/biomax-common.yaml` and add an entry to `CHANGELOG.md`.
 2. Commit, then `git tag -a vX.Y.Z -m vX.Y.Z` and push `main` and the tag to both remotes.
 3. `gh release create vX.Y.Z --title vX.Y.Z --notes "..."` (the changelog entry).
 
