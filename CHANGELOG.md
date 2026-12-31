@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.5.0 – 2026-12-31
 
 - New: a dashboard card that draws the fan curve while you change it. See "Fan curve card" in the
   README. Tested in a browser with simulated values, not yet in Home Assistant with a stove.
