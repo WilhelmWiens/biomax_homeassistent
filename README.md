@@ -255,6 +255,32 @@ until a setting is saved on its touchscreen.
 The ranges are conservative limits chosen here, not limits from the controller, which does no
 range checking on these values: a wrong value reaches the burner control.
 
+### Fan curve card
+
+A dashboard card that draws the fan curve and lets you edit it: drag a point (or use − / + and the
+arrow keys) and the graph follows. Nothing is sent to the stove until you press **Apply**; the grey
+line shows the current curve until then. The dashed line is the fan output right now.
+
+1. Enable "Fan curve start" and "Fan curve point 1" to "11" on the device page in Home Assistant.
+2. Copy [`home-assistant/biomax-fan-curve-card.js`](home-assistant/biomax-fan-curve-card.js) to
+   `/config/www/` (create the folder if needed and restart Home Assistant once if it is new).
+3. **Settings → Dashboards → ⋮ → Resources → Add resource**: URL `/local/biomax-fan-curve-card.js`,
+   type *JavaScript module*. If you do not see Resources, turn on *Advanced mode* in your profile.
+4. Reload the browser, edit a dashboard and add the card **BioMax fan curve**.
+
+The card finds the entities by itself. Options, all optional:
+
+```yaml
+type: custom:biomax-fan-curve-card
+title: Fan curve
+prefix: biomax_io_box          # with more than one device: number.<prefix>_fan_curve_start
+fan_output: sensor.my_fan      # if you renamed the fan output entity
+```
+
+If you renamed the numbers, list all 12 under `entities:`, the start first, then points 1 to 11.
+After replacing the file, change the resource URL to `...card.js?v=2` so browsers load the new one.
+It is not known which burner output each point belongs to, so the axis shows the point numbers.
+
 ## Hidden service menu on the stove
 
 The controller has a hidden service menu. It opens from the stove's touchscreen, not from Home

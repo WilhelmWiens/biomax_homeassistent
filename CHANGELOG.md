@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- New: a dashboard card that draws the fan curve while you change it. See "Fan curve card" in the
+  README. Tested in a browser with simulated values, not yet in Home Assistant with a stove.
+
 ## v1.4.1 – 2026-12-28
 
 - Removed: "Minimum burner output", "Fan speed low limit" and "Fan speed high limit". They always
