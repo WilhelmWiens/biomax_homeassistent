@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.5.1 – 2026-12-31
+
+- Fan curve card: an orange dot shows the current fan output on the curve, with the fan speed in rpm.
+  The card also finds a renamed fan sensor on the same device, and says why when it has no value.
+- The card now runs in a real Home Assistant with the Wi-Fi Module build.
+- The firmware is unchanged except for its version number.
+
 ## v1.5.0 – 2026-12-31
 
 - New: a dashboard card that draws the fan curve while you change it. See "Fan curve card" in the

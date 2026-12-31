@@ -4,7 +4,7 @@
 # The release this firmware is built from. Raise it with every release: Home Assistant compares it
 # with the newest release on GitHub (home-assistant/biomax_update.yaml).
 substitutions:
-  biomax_version: "1.5.0"
+  biomax_version: "1.5.1"
 
 esphome:
   min_version: 2026.11.1

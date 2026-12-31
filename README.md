@@ -284,7 +284,9 @@ range checking on these values: a wrong value reaches the burner control.
 
 A dashboard card that draws the fan curve and lets you edit it: drag a point (or use − / + and the
 arrow keys) and the graph follows. Nothing is sent to the stove until you press **Apply**; the grey
-line shows the current curve until then. The dashed line is the fan output right now.
+line shows the current curve until then. The orange dot and
+the dashed line show the fan output right now. The stove does not report its place on the curve, so the
+dot sits where the curve first has that output, or at an end when the output is outside the curve.
 
 1. Enable "Fan curve start" and "Fan curve point 1" to "11" on the device page in Home Assistant.
 2. Copy [`home-assistant/biomax-fan-curve-card.js`](home-assistant/biomax-fan-curve-card.js) to
@@ -299,7 +301,8 @@ The card finds the entities by itself. Options, all optional:
 type: custom:biomax-fan-curve-card
 title: Fan curve
 prefix: biomax_io_box          # with more than one device: number.<prefix>_fan_curve_start
-fan_output: sensor.my_fan      # if you renamed the fan output entity
+fan_output: sensor.my_fan      # if you renamed the fan output entity (%)
+fan_speed: sensor.my_fan_rpm   # if you renamed the fan speed entity (rpm)
 ```
 
 If you renamed the numbers, list all 12 under `entities:`, the start first, then points 1 to 11.

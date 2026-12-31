@@ -5,7 +5,8 @@
 //   title: Fan curve                 # optional
 //   prefix: biomax_io_box            # optional, found automatically when there is one device
 //   entities: [number.a, ...]        # optional, all 12 in curve order, if you renamed them
-//   fan_output: sensor.my_fan        # optional, drawn as a dashed line
+//   fan_output: sensor.my_fan        # optional, fan output in %, drawn as a dot and a dashed line
+//   fan_speed: sensor.my_fan_rpm     # optional, shown next to the output
 
 const KEYS = ["start", ...Array.from({ length: 11 }, (_, i) => `point_${i + 1}`)];
 const LABELS = ["Start", ...Array.from({ length: 11 }, (_, i) => `${i + 1}`)];
@@ -34,6 +35,9 @@ const STYLE = `
   .area { fill: var(--primary-color, #03a9f4); opacity: .12; }
   .line { fill: none; stroke: var(--primary-color, #03a9f4); stroke-width: 2; stroke-linejoin: round; }
   .now { stroke: var(--primary-text-color, #222); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .live { pointer-events: none; }
+  .live circle { fill: var(--warning-color, #ffa600); stroke: var(--ha-card-background, var(--card-background-color, #fff)); stroke-width: 2; }
+  .live text { fill: var(--primary-text-color, #222); font-weight: 700; text-anchor: middle; }
   .handle { cursor: ns-resize; touch-action: none; outline: none; }
   .handle .hit { fill: transparent; }
   .handle .dot { fill: var(--primary-color, #03a9f4); stroke: var(--ha-card-background, var(--card-background-color, #fff)); stroke-width: 2; }
@@ -128,6 +132,19 @@ class BioMaxFanCurveCard extends HTMLElement {
     return KEYS.map((key) => `number.${prefix ? `${prefix}_` : ""}fan_curve_${key}`);
   }
 
+  // The option from the card, else the usual name, else a sensor with that ending on the same device.
+  _sensorId(key) {
+    if (this._config[key]) return this._config[key];
+    const usual = `sensor.${this._prefix ? `${this._prefix}_` : ""}${key}`;
+    if (this._hass.states[usual]) return usual;
+    const registry = this._hass.entities ?? {};
+    const device = registry[this._ids[0]]?.device_id;
+    const found = Object.keys(this._hass.states).find(
+      (id) => device && registry[id]?.device_id === device && id.startsWith("sensor.") && id.endsWith(key),
+    );
+    return found ?? usual;
+  }
+
   _state(index) {
     return this._hass?.states[this._ids?.[index]];
   }
@@ -218,6 +235,9 @@ class BioMaxFanCurveCard extends HTMLElement {
     this._svg.append(...this._ticks);
     this._handles = LABELS.map((_, index) => this._buildHandle(index));
     this._svg.append(...this._handles);
+    this._live = svg("g", { class: "live" });
+    this._live.append(svg("circle", { r: 8 }), svg("text", { y: 23 }));
+    this._svg.append(this._live);
 
     this._dom.less.addEventListener("click", () => this._nudge(this._selected, -1));
     this._dom.more.addEventListener("click", () => this._nudge(this._selected, 1));
@@ -299,6 +319,19 @@ class BioMaxFanCurveCard extends HTMLElement {
     }
   }
 
+  // Where on the curve the fan is now, as a point index with a fraction. The controller does not
+  // report this, so it is the first place where the curve has the current output. An output outside
+  // the curve (fan off, air cleaning) goes to the nearest end.
+  _position(curve, output) {
+    for (let i = 0; i < curve.length - 1; ++i) {
+      const [a, b] = [curve[i], curve[i + 1]];
+      if (output < Math.min(a, b) || output > Math.max(a, b)) continue;
+      return a === b ? i : i + (output - a) / (b - a);
+    }
+    const nearLow = output < Math.min(...curve);
+    return nearLow === curve[0] <= curve[curve.length - 1] ? 0 : curve.length - 1;
+  }
+
   _path(values) {
     let path = "";
     let pen = "M";
@@ -342,8 +375,18 @@ class BioMaxFanCurveCard extends HTMLElement {
         : `${this._path(values)}L${this._x(KEYS.length - 1)},${this._y(0)}L${this._x(0)},${this._y(0)}Z`,
     );
 
-    const outputId = this._config.fan_output ?? `sensor.${this._prefix ? `${this._prefix}_` : ""}fan_output`;
+    const outputId = this._sensorId("fan_output");
     const output = numeric(this._hass.states[outputId]);
+    const speed = numeric(this._hass.states[this._sensorId("fan_speed")]);
+    const live = output !== null && !saved.includes(null);
+    this._live.style.display = live ? "" : "none";
+    if (live) {
+      const shown = Math.min(100, Math.max(0, output));
+      this._live.setAttribute("transform", `translate(${this._x(this._position(saved, shown))},${this._y(shown)})`);
+      const label = this._live.querySelector("text");
+      label.textContent = `${Math.round(output)}%`;
+      label.setAttribute("y", shown < 12 ? -14 : 23); // keep clear of the axis
+    }
     this._now.style.display = output === null ? "none" : "";
     if (output !== null) {
       const y = this._y(Math.min(100, Math.max(0, output)));
@@ -352,7 +395,9 @@ class BioMaxFanCurveCard extends HTMLElement {
       this._now.setAttribute("y2", y);
     }
     this._dom.legend.textContent = [
-      output === null ? "" : `Dashed line: fan output now, ${Math.round(output)}%`,
+      output === null
+        ? `No fan dot: ${outputId} ${this._hass.states[outputId] ? "has no value yet" : "not found"}`
+        : `Orange dot: fan now, ${Math.round(output)}%${speed === null ? "" : ` (${Math.round(speed)} rpm)`}`,
       this._draft.size ? "Grey line: current curve" : "",
     ].filter(Boolean).join(" · ");
 
